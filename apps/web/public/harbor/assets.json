@@ -1,0 +1,92 @@
+[
+  {
+    "name": "headphones",
+    "file": "headphones.jpg",
+    "source": "https://unsplash.com/photos/black-and-silver-headphones-on-yellow-surface-PDX_a_82obo",
+    "image_url": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1200&q=85&fit=crop",
+    "credit": "C D-X",
+    "license": "Unsplash License",
+    "bytes": 91325,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "keyboard",
+    "file": "keyboard.jpg",
+    "source": "https://unsplash.com",
+    "image_url": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=1200&q=85&fit=crop",
+    "credit": "Unsplash photographer",
+    "license": "Unsplash License",
+    "bytes": 177013,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "mouse",
+    "file": "mouse.jpg",
+    "source": "https://unsplash.com",
+    "image_url": "https://images.unsplash.com/photo-1527814050087-3793815479db?w=1200&q=85&fit=crop",
+    "credit": "Unsplash photographer",
+    "license": "Unsplash License",
+    "bytes": 77165,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "speaker",
+    "file": "speaker.jpg",
+    "source": "https://unsplash.com",
+    "image_url": "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=1200&q=85&fit=crop",
+    "credit": "Unsplash photographer",
+    "license": "Unsplash License",
+    "bytes": 132989,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "monitor",
+    "file": "monitor.jpg",
+    "source": "https://unsplash.com",
+    "image_url": "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=1200&q=85&fit=crop",
+    "credit": "Unsplash photographer",
+    "license": "Unsplash License",
+    "bytes": 30375,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "hero",
+    "file": "hero.jpg",
+    "source": "https://unsplash.com",
+    "image_url": "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=1200&q=85&fit=crop",
+    "credit": "Unsplash photographer",
+    "license": "Unsplash License",
+    "bytes": 185979,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "hub",
+    "file": "hub.jpg",
+    "source": "https://unsplash.com/photos/black-usb-hub-with-seven-ports-and-switches-XxvKhAUs2PA",
+    "image_url": "https://images.unsplash.com/photo-1760376789487-994070337c76?w=1200&q=85&fit=crop",
+    "credit": "Barry A",
+    "license": "Unsplash License",
+    "bytes": 54496,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "webcam",
+    "file": "webcam.jpg",
+    "source": "https://unsplash.com/photos/webcam-mounted-on-a-computer-monitor-screen-LaEOxuvzRnY",
+    "image_url": "https://images.unsplash.com/photo-1762681290673-ba1ad4ea0875?w=1200&q=85&fit=crop",
+    "credit": "giuse",
+    "license": "Unsplash License",
+    "bytes": 243551,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  },
+  {
+    "name": "charger",
+    "file": "charger.jpg",
+    "source": "https://unsplash.com/photos/wireless-charger-and-multi-tool-resting-on-an-open-laptop-keyboard-a3NqVLvuksc",
+    "image_url": "https://images.unsplash.com/photo-1784024130733-980c3998b864?w=1200&q=85&fit=crop",
+    "credit": "Sayan Majhi",
+    "license": "Unsplash License",
+    "bytes": 213626,
+    "usage_note": "Illustrative photography for a fictional portfolio catalogue; pictured brands and models do not establish Harbor product specifications."
+  }
+]

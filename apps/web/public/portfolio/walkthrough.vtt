@@ -1,0 +1,79 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.197
+Atlas is a local customer support prototype for the fictional Harbor Electronics
+
+00:00:05.197 --> 00:00:10.393
+store. It combines current policy, verified order records, and saved conversations. This
+
+00:00:10.393 --> 00:00:15.590
+walkthrough edits actual browser captures from a live Gemini session.
+
+00:00:15.590 --> 00:00:19.007
+A customer reports broken headphones and requests a return. No order is
+
+00:00:19.007 --> 00:00:22.423
+selected. The Gemini agent asks for the order reference rather than inventing
+
+00:00:22.423 --> 00:00:25.840
+a purchase.
+
+00:00:25.840 --> 00:00:29.840
+The customer replies with just the order reference. Atlas keeps the original
+
+00:00:29.840 --> 00:00:33.840
+issue, checks ownership and delivery, retrieves the returns policy, and prepares a
+
+00:00:33.840 --> 00:00:37.841
+draft. The policy answer includes numbered citations. No refund is approved or
+
+00:00:37.841 --> 00:00:41.841
+issued.
+
+00:00:41.841 --> 00:00:46.484
+A citation opens the matching policy passage. The server verifies that cited
+
+00:00:46.484 --> 00:00:51.128
+quotes exist in the supplied evidence. This improves traceability, but quote membership
+
+00:00:51.128 --> 00:00:55.771
+alone does not prove every generated statement is correct.
+
+00:00:55.771 --> 00:01:00.479
+The draft requires a separate confirmation before staff review. The activity panel
+
+00:01:00.479 --> 00:01:05.188
+records order lookup, policy retrieval, and return preparation. These simulated actions cannot
+
+00:01:05.188 --> 00:01:09.896
+issue payments or contact carriers.
+
+00:01:09.896 --> 00:01:13.649
+Reloading restores the same conversation and pending review ticket. Completed request retries
+
+00:01:13.649 --> 00:01:17.402
+replay the saved result without creating another action or making another model
+
+00:01:17.402 --> 00:01:21.155
+request.
+
+00:01:21.155 --> 00:01:25.728
+The fourteen scenario benchmark preserves failures as well as successes. The verification
+
+00:01:25.728 --> 00:01:30.301
+run passed six scenarios; eight were incomplete, including generation failures and an
+
+00:01:30.301 --> 00:01:34.874
+unavailable policy summary. The offline workflow passed thirteen, but answered one unsupported
+
+00:01:34.874 --> 00:01:39.447
+question incorrectly.
+
+00:01:39.447 --> 00:01:44.169
+The portfolio preview lets visitors inspect attributed recordings and download the full
+
+00:01:44.169 --> 00:01:48.891
+reports. It uses synthetic data, makes no model calls, and creates no
+
+00:01:48.891 --> 00:01:53.613
+tickets. The full support agent remains a local prototype.

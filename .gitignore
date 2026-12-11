@@ -1,0 +1,33 @@
+.DS_Store
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+data/raw/*.pdf
+data/processed/*
+data/uploads/
+data/knowledge/
+!data/processed/.gitkeep
+evals/results/*
+!evals/results/.gitkeep
+output/pdf/*
+!output/pdf/.gitkeep
+tmp/
+data/support/raw/
+data/support/historical*
+data/support/*.sqlite3*
+data/support/evaluation.json
+
+
+# Generated media, source staging, and local tool state
+output/
+node_modules/
+*.tsbuildinfo
+.wrangler/
+
+# Employee agent evaluations contain synthetic traces and provider usage.
+evals/employee/results/

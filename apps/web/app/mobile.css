@@ -1,0 +1,117 @@
+/* Shared phone defaults; desktop layouts keep their existing presentation. */
+.hi-mobile-navigation, .hi-back-to-list { display: none; }
+
+@media (max-width: 850px) {
+  .hi-app .hi-sidebar { flex-wrap: wrap; height: auto; min-width: 0; }
+  .hi-sidebar > .hi-mobile-navigation { display: block; margin-left: auto; }
+  .hi-app .hi-sidebar > a:not(.hb-brand),
+  .hi-sidebar > .hi-staff-account, .hi-sidebar > .hs-signout { display: none; }
+  .hi-mobile-navigation summary { cursor: pointer; padding: 12px 16px; min-height: 44px; border: 1px solid #78906d; border-radius: 8px; font-size: 14px; }
+  .hi-mobile-navigation[open] { flex-basis: 100%; }
+  .hi-mobile-navigation nav { display: grid; gap: 6px; padding-top: 12px; }
+  .hi-mobile-navigation nav a, .hi-mobile-navigation nav button { display: flex; align-items: center; min-height: 44px; padding: 10px 14px; border-radius: 6px; font-size: 14px; }
+  .hi-mobile-navigation nav a:hover { background: #ffffff12; }
+  .hi-mobile-navigation nav > span { padding: 12px 14px; overflow-wrap: anywhere; font-size: 13px; }
+  .hi-mobile-navigation .hs-signout { margin: 0; }
+}
+
+@media (max-width: 700px) {
+  html { scroll-padding-bottom: 24px; }
+  body { overflow-wrap: break-word; }
+  /* 16px prevents Safari from zooming the page when focusing a form field. */
+  :root body :is(input:not([type=checkbox]):not([type=radio]), textarea, select) { font-size: 16px; min-width: 0; }
+  body button, body summary { touch-action: manipulation; }
+  :where(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid #387559; outline-offset: 3px; }
+  .hb-store .hb-icon, .icon-button, .as-icon, .mobile-menu, .mobile-close { min-width: 44px; min-height: 44px; }
+  .hb-store .hb-button, .hb-store .hb-add, .hb-store .hb-category-tabs button,
+  .hb-store .hi-action, .ops-pagination button, .ops-card button, .hb-feedback button,
+  .employee-agent button, .employee-tabs button, .knowledge-history button, .knowledge-history summary { min-height: 44px; }
+  .hb-store .hb-add { min-width: 44px; width: 44px; }
+  .hb-store .hb-header { position: relative; height: auto; min-height: 76px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+  .hb-store .hb-nav-open { position: static; order: 3; width: 100%; flex-wrap: wrap; gap: 8px; padding: 8px 0 0; box-shadow: none; }
+  .hb-store .hb-nav button { min-height: 44px; padding: 10px; font-size: 14px; }
+  .hb-store .hb-catalogue-toolbar { flex-wrap: wrap; }
+  .hb-store .hb-category-tabs button { font-size: 12px; padding: 8px 12px; }
+  .hb-store .hb-sort { font-size: 12px; }
+  .hb-store .hb-sort select { max-width: 180px; }
+  .hb-store .hb-search-row { flex-wrap: wrap; gap: 10px; }
+  .hb-store .hb-search-row > label { flex: 1; min-width: 0; }
+  .hb-store .hb-search-row input { width: 100%; min-height: 44px; }
+  .hb-store .hb-product h3, .hb-store .hb-product-info p { font-size: 14px; }
+  .hb-store .hb-product-info small { font-size: 11px; }
+  .hb-store .hb-product-info { align-items: flex-start; flex-wrap: wrap; }
+  .hb-store .hb-product-label { font-size: 10px; }
+  .hb-store .hb-chat {
+    top: calc(var(--phone-top, 0px) + 8px);
+    right: 8px; bottom: auto; width: calc(100% - 16px);
+    height: calc(var(--phone-height, 100dvh) - 16px);
+    max-height: calc(var(--phone-height, 100dvh) - 16px);
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .hb-store .hb-chat-messages { min-height: 0; overscroll-behavior: contain; }
+  .hb-store .hb-chat-message > p, .hb-store .hb-chat-source p, .hb-store .hb-chat-intro p { font-size: 14px; }
+  .hb-store .hb-chat-form { flex-shrink: 0; }
+  .hb-store .hb-chat-form input { min-height: 44px; }
+  .hb-store .hb-chat-form button { min-height: 44px; min-width: 44px; }
+  .hb-store .hb-chat-bottom { flex-shrink: 0; flex-wrap: wrap; gap: 4px; }
+  .hb-store .hb-chat-bottom button { min-height: 44px; font-size: 12px; }
+  .hb-store .hb-chat-launcher { bottom: calc(16px + env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); }
+  .hb-store .hb-side-panel { padding-bottom: env(safe-area-inset-bottom); }
+
+  .hi-app .hi-header { height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
+  .hi-app .hi-header strong, .hi-app .hi-action { font-size: 13px; }
+  .hi-app .hi-heading p { font-size: 14px; max-width: none; }
+  .hi-app .hi-heading .hb-eyebrow { font-size: 10px; }
+  .hi-app .ops-inbox .hi-list { max-height: none; }
+  .hi-app .ops-inbox:not(.hi-has-selection) .hi-thread,
+  .hi-app .hi-has-selection .hi-list { display: none; }
+  .hi-app .ops-inbox { min-height: 0; }
+  .hi-app .hi-back-to-list { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 12px 16px; color: #31573d; background: #edf2e5; border-bottom: 1px solid #dce3cc; text-align: left; font-size: 14px; }
+  .hi-app .hi-conversation strong { font-size: 15px; }
+  .hi-app .hi-conversation p, .hi-app .hi-conversation small { font-size: 13px; }
+  .hi-app .hi-mode { font-size: 11px; }
+  .hi-app .hi-thread-header strong { font-size: 16px; }
+  .hi-app .hi-thread-notice { font-size: 12px; }
+  .hi-app .hi-message > p, .hi-app .hi-message blockquote p { font-size: 15px; }
+  .hi-app .hi-message > small, .hi-app .hi-message > small > span,
+  .hi-app .hi-message summary, .hi-app .hi-reply label { font-size: 12px; }
+  .hi-app .hi-reply .hb-button { min-height: 44px; font-size: 14px; }
+  .hi-app .ops-inbox .hi-thread-log { max-height: 55dvh; }
+  .hi-app .ops-filters > label { min-width: 0; flex-basis: 100%; }
+  .ops-page header { flex-wrap: wrap; }
+  .ops-page header nav { display: flex; flex-wrap: wrap; gap: 12px; }
+  .ops-page header a, .demo-employee nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  .ops-table-wrap { max-width: 100%; overscroll-behavior-x: contain; }
+  .ops-summary .ops-metric strong { font-size: 24px; }
+
+  .app-shell .sidebar, .as-app .as-sidebar { top: 0; height: 100dvh; overflow-y: auto; padding-top: max(24px, env(safe-area-inset-top)); }
+  .app-shell .topbar-title { min-width: 0; }
+  .app-shell .topbar h1 { font-size: 17px; }
+  .app-shell .assistant-view { min-height: calc(100dvh - 66px); }
+  .app-shell .composer-wrap { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .app-shell .composer textarea { font-size: 16px; }
+  .app-shell .source-panel { top: 0; width: 100%; z-index: 50; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .app-shell .message-text, .app-shell .source-excerpt { overflow-wrap: anywhere; }
+  .employee-tabs { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+  .employee-agent { padding: 14px; min-width: 0; }
+  .employee-agent header, .employee-agent article, .employee-agent form { padding: 14px; }
+  .employee-agent fieldset { min-width: 0; padding: 12px; }
+  .employee-agent .employee-approval dl { grid-template-columns: 1fr; }
+  .employee-agent .employee-approval dd { margin-bottom: 8px; }
+  .knowledge-history { padding: 12px 14px; }
+  .knowledge-history details { min-width: 0; flex-basis: 100%; }
+  .knowledge-chat-row > button { overflow-wrap: anywhere; }
+  .demo-banner nav { gap: 8px 12px; }
+  .demo-banner nav a, .demo-banner nav button { display: inline-flex; align-items: center; min-height: 44px; }
+  .hs-access .hs-auth-form input, .hs-invite-form input { font-size: 16px; }
+  .hs-team-header { flex-wrap: wrap; }
+  .hs-team-header nav a, .hs-panel button { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+@media (max-width: 380px) {
+  .hb-store .hb-header { padding-left: 12px; padding-right: 12px; gap: 6px; }
+  .hb-store .hb-header-actions { gap: 2px; }
+  .hb-store .hb-brand { font-size: 25px; }
+  .hb-store .hb-hero h1 { font-size: 44px; }
+  .ops-summary { grid-template-columns: 1fr; }
+}

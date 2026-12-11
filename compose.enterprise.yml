@@ -1,0 +1,26 @@
+# docker compose -f docker-compose.yml -f compose.enterprise.yml up -d --build api
+# Configure HTTPS through your ingress; the private API only binds local port 8000.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      ATLAS_ENVIRONMENT: production
+      ATLAS_KNOWLEDGE_SECRET: ${ATLAS_KNOWLEDGE_SECRET:?Set the gateway signing secret}
+      ATLAS_DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
+      ATLAS_EMPLOYEE_DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
+      ATLAS_RETRIEVAL_MODE: ${ATLAS_RETRIEVAL_MODE:-local_hybrid}
+      ATLAS_GENERATION_PROVIDER: ${ATLAS_GENERATION_PROVIDER:-extractive}
+      ATLAS_GENERATION_MODEL: ${ATLAS_GENERATION_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ATLAS_API_CORS_ORIGINS: '[]'
+    volumes:
+      - atlas_private:/var/lib/atlas
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  atlas_private:

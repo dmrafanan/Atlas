@@ -1,0 +1,17 @@
+{
+  "store": "Harbor Electronics",
+  "company": "Atlas Customer Services",
+  "provenance": "Synthetic portfolio demo. No real customers, accounts, or orders.",
+  "demo_date": "2026-10-26",
+  "customers": [
+    {"id": "CUS-1001", "name": "Maya Santos", "email": "maya@example.test"},
+    {"id": "CUS-1002", "name": "Leo Reyes", "email": "leo@example.test"},
+    {"id": "CUS-1003", "name": "Ava Cruz", "email": "ava@example.test"}
+  ],
+  "orders": [
+    {"id": "ORD-1001", "customer_id": "CUS-1001", "product": "Harbor Wireless Headphones", "amount": 2490, "currency": "PHP", "status": "delivered", "ordered_at": "2026-10-21", "delivered_at": "2026-10-25", "estimated_delivery": "2026-10-25", "tracking": "DEMO-PH-1001"},
+    {"id": "ORD-1002", "customer_id": "CUS-1002", "product": "Harbor Mechanical Keyboard", "amount": 3290, "currency": "PHP", "status": "in_transit", "ordered_at": "2026-10-22", "delivered_at": null, "estimated_delivery": "2026-10-28", "tracking": "DEMO-PH-1002"},
+    {"id": "ORD-1003", "customer_id": "CUS-1003", "product": "Harbor USB-C Hub", "amount": 1790, "currency": "PHP", "status": "delivered", "ordered_at": "2026-08-28", "delivered_at": "2026-09-02", "estimated_delivery": "2026-09-02", "tracking": "DEMO-PH-1003"},
+    {"id": "ORD-1004", "customer_id": "CUS-1001", "product": "Harbor Bluetooth Speaker", "amount": 1990, "currency": "PHP", "status": "in_transit", "ordered_at": "2026-10-10", "delivered_at": null, "estimated_delivery": "2026-10-17", "tracking": "DEMO-PH-1004"}
+  ]
+}

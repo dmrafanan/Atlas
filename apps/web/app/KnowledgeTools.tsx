@@ -1,0 +1,23 @@
+"use client";
+import { useEffect,useState } from "react";
+import type { AnswerPayload } from "./atlas-data";
+import { MAX_PDF_BYTES } from "./document-client";
+import "./knowledge-tools.css";
+export type SavedTurn={query:string;result:AnswerPayload|null;state:string};
+async function api<T>(base:string,path:string,options:RequestInit={}):Promise<T>{const response=await fetch(`${base}${path}`,{...options,credentials:'include',headers:{...(options.body instanceof File?{'Content-Type':'application/pdf'}:options.body?{'Content-Type':'application/json'}:{}),...options.headers},signal:AbortSignal.timeout(125000)});if(!response.ok){const data=await response.json().catch(()=>null) as {detail?:string}|null;throw new Error(data?.detail||'The knowledge service could not complete this request.');}return response.json();}
+export async function newKnowledgeChat(base:string,groups:string[],title:string){return api<{id:string}>(base,'/v1/chats',{method:'POST',body:JSON.stringify({user_groups:groups,title:title.slice(0,100)})});}
+export function KnowledgeHistory({base,groups,chatId,busy,onSelect,onNew}:{base:string;groups:string[];chatId:string;busy:boolean;onSelect:(id:string,turns:SavedTurn[])=>void;onNew:()=>void}){
+  const [chats,setChats]=useState<{id:string;title:string}[]>([]),[error,setError]=useState(''),[removing,setRemoving]=useState('');
+  const query=new URLSearchParams();groups.forEach(g=>query.append('user_groups',g));
+  const scope=query.toString();
+  async function load(){try{setChats((await api<{chats:typeof chats}>(base,`/v1/chats?${scope}`)).chats);setError('');}catch(e){setError(e instanceof Error?e.message:'Saved conversations unavailable.');}}
+  useEffect(()=>{void load();},[base,scope,chatId]);
+  async function open(id:string){try{const result=await api<{turns:SavedTurn[]}>(base,`/v1/chats/${id}?${scope}`);onSelect(id,result.turns);setError('');}catch(e){setError(e instanceof Error?e.message:'Could not open conversation.');}}
+  async function remove(id:string){try{await api(base,`/v1/chats/${id}?${scope}`,{method:'DELETE'});if(chatId===id)onNew();setRemoving('');await load();}catch(e){setError(e instanceof Error?e.message:'Could not delete conversation.');}}
+  return <div className="knowledge-history"><button disabled={busy} onClick={onNew}>New conversation</button><details><summary>Saved conversations ({chats.length})</summary><button onClick={()=>void load()}>Refresh list</button>{chats.map(c=><div className="knowledge-chat-row" key={c.id}><button aria-pressed={chatId===c.id} disabled={busy} onClick={()=>void open(c.id)}>{c.title}</button>{removing===c.id?<><span>Delete this chat?</span><button disabled={busy} onClick={()=>void remove(c.id)}>Confirm delete</button><button onClick={()=>setRemoving('')}>Cancel</button></>:<button disabled={busy} onClick={()=>setRemoving(c.id)}>Delete</button>}</div>)}{!chats.length&&<p>Your conversations will appear here after you ask a question.</p>}</details>{error&&<p role="alert">{error}</p>}</div>;
+}
+export function DocumentActions({base,id,groups,onChanged}:{base:string;id:string;groups:string[];onChanged:()=>void}){
+  const [scope,setScope]=useState(groups.join(', ')),[error,setError]=useState(''),[deleting,setDeleting]=useState(false),[busy,setBusy]=useState(false);
+  async function run(path:string,options:RequestInit){setBusy(true);try{await api(base,`/v1/documents/${encodeURIComponent(id)}${path}`,options);setError('');onChanged();}catch(e){setError(e instanceof Error?e.message:'Document update failed.');}finally{setBusy(false);}}
+  return <details className="knowledge-doc-actions"><summary>Manage document</summary><label>Access groups, separated by commas<input value={scope} onChange={e=>setScope(e.target.value)} maxLength={300}/></label><button disabled={busy} onClick={()=>void run('/permissions',{method:'POST',body:JSON.stringify({groups:scope.split(',').map(s=>s.trim()).filter(Boolean)})})}>Save permissions</button><label>Replace PDF<input type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file){if(file.size>MAX_PDF_BYTES||!file.size){setError('Choose a nonempty PDF up to 20 MB.');return;}void run(`/replace?${new URLSearchParams({filename:file.name})}`,{method:'POST',body:file});}}}/></label>{deleting?<><p>Delete the document and its indexed passages? Saved answers using it will be cleared.</p><button disabled={busy} onClick={()=>void run('',{method:'DELETE'})}>Confirm document deletion</button><button onClick={()=>setDeleting(false)}>Cancel</button></>:<button disabled={busy} onClick={()=>setDeleting(true)}>Delete document</button>}{error&&<p role="alert">{error}</p>}</details>;
+}

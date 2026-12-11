@@ -1,0 +1,27 @@
+# Optional local Worker configuration. Copy to .dev.vars (ignored).
+# Empty key = deterministic catalogue/policy assistant, no model calls.
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+# First administrator. Binds to their verified Supabase identity on first login.
+STAFF_ADMIN_EMAIL=
+# Legacy fallback for STAFF_ADMIN_EMAIL (optional).
+STAFF_EMAIL=
+# Optional local preview identity; only honored in development on loopback.
+# Set to your STAFF_ADMIN_EMAIL to manage local invitations. Leave empty for guests.
+STAFF_DEV_EMAIL=
+# Optional email delivery. Keep the API key server-only; use a verified sender.
+RESEND_API_KEY=
+STAFF_EMAIL_FROM=
+# Exact HTTPS website origin, without a path (required to send email).
+STAFF_SITE_ORIGIN=
+# Supabase Auth. These values stay server-side in this application.
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+# Random secret of at least 32 characters for encrypting provider sessions.
+# Generate locally with: python3 -c 'import secrets; print(secrets.token_hex(32))'
+STAFF_SESSION_SECRET=
+# Optional private Python knowledge backend. Both settings stay server-side.
+ATLAS_API_URL=
+# Match ATLAS_KNOWLEDGE_SECRET on the Python server (32+ random characters).
+ATLAS_KNOWLEDGE_SECRET=

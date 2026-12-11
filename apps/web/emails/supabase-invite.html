@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+    <title>Your invitation to Harbor</title>
+    <style>
+      body { margin: 0; padding: 0; }
+      table { border-collapse: collapse; }
+      a { color: #30472e; }
+      @media only screen and (max-width: 600px) {
+        .outer { padding: 28px 16px !important; }
+        .brand { padding-bottom: 24px !important; }
+        .content { padding: 32px 24px !important; }
+        .headline { font-size: 40px !important; line-height: 44px !important; }
+        .footer { padding: 24px 12px 0 !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f3f1e8;color:#20362c;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+    <div style="display:none;font-size:1px;line-height:1px;color:#f3f1e8;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">A place on the team. Accept your invitation to Harbor Electronics.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f1e8;">
+      <tr>
+        <td class="outer" align="center" style="padding:48px 24px;">
+          <!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+            <tr>
+              <td class="brand" style="padding:0 0 30px;color:#243d2c;font-size:32px;line-height:38px;letter-spacing:-1.6px;font-weight:700;">harbor<span style="color:#859756;">.</span></td>
+            </tr>
+            <tr>
+              <td style="background-color:#fdfcf8;border:1px solid #dedfd2;border-radius:12px;overflow:hidden;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td height="5" style="height:5px;background-color:#243d2c;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+                  <tr>
+                    <td class="content" style="padding:44px 44px 38px;">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                          <td style="padding:8px 12px;border:1px solid #d6dfbd;border-radius:4px;background-color:#edf1df;font-size:10px;line-height:14px;letter-spacing:1.8px;font-weight:700;color:#4c633b;">YOUR INVITATION</td>
+                        </tr>
+                      </table>
+                      <h1 class="headline" style="margin:28px 0 20px;font-size:48px;line-height:51px;letter-spacing:-1.9px;font-weight:400;color:#20362c;">A place on<br><em style="font-family:Georgia,'Times New Roman',serif;font-weight:400;">the team.</em></h1>
+                      <p style="margin:0 0 26px;font-size:15px;line-height:25px;color:#62705f;">Good support starts with good people.<br>You&rsquo;ve been invited to join Harbor Electronics.</p>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+                        <tr>
+                          <td style="padding:16px 18px;background-color:#f2f3e9;border:1px solid #e2e5d5;border-radius:6px;">
+                            <p style="margin:0 0 5px;font-size:10px;line-height:14px;letter-spacing:1.2px;color:#66745c;font-weight:700;">INVITED EMAIL</p>
+                            <p style="margin:0;font-size:14px;line-height:22px;color:#30472e;overflow-wrap:anywhere;word-break:break-word;">{{ .Email }}</p>
+                          </td>
+                        </tr>
+                      </table>
+                      <p style="margin:0 0 24px;font-size:14px;line-height:24px;color:#62705f;">Accept your invitation to continue setting up your account.</p>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                          <td align="center" bgcolor="#243d2c" style="background-color:#243d2c;border-radius:5px;mso-padding-alt:17px 24px;">
+                            <a href="{{ .ConfirmationURL }}" style="display:block;padding:17px 24px;border:1px solid #243d2c;border-radius:5px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;font-weight:700;text-decoration:none;text-align:center;">Accept invitation&nbsp; &rarr;</a>
+                          </td>
+                        </tr>
+                      </table>
+                      <p style="margin:16px 0 28px;font-size:12px;line-height:20px;color:#68755e;">This invitation is just for you and can be used once. If the link no longer works, ask your administrator for a new invitation.</p>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                          <td style="border-top:1px solid #e2e5d5;padding-top:22px;">
+                            <p style="margin:0 0 8px;font-size:12px;line-height:20px;color:#68755e;">Button not working? Copy this link into your browser:</p>
+                            <p style="margin:0;font-size:11px;line-height:18px;overflow-wrap:anywhere;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#50643d;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td class="footer" align="center" style="padding:26px 24px 0;">
+                <p style="margin:0 0 8px;font-size:12px;line-height:20px;color:#55634e;">Harbor Electronics &middot; The support workspace</p>
+                <p style="margin:0 0 12px;font-size:11px;line-height:19px;color:#6a755f;">Not expecting an invitation? You can safely ignore this email.</p>
+                <p style="margin:0;font-size:10px;line-height:18px;letter-spacing:1px;color:#6a755f;">GOOD TECH. BETTER EVERYDAY.</p>
+              </td>
+            </tr>
+          </table>
+          <!--[if mso]></td></tr></table><![endif]-->
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
