@@ -3,6 +3,8 @@ import type { StaffMember } from "../staff/client";
 import { demoAccounts } from "./accounts";
 import { seedDemo, type DemoState, type Conversation } from "./seed";
 import { answerFromKnowledge, products, publicPolicies } from "../store/catalog";
+import { qualityTranscript, reviewRecord, ruleFindings } from "../store/quality";
+import { prepareCaseBrief, triageMessageLimit } from "../store/triage";
 import { answerFromDemoCorpus, documents } from "../atlas-data";
 import type { AgentResult, LeaveDraft } from "../employee-client";
 
@@ -64,6 +66,17 @@ function eligible(chat:Conversation,orderId:unknown){const order=chat.orders.fin
 function returnDraft(chat:Conversation,c:Context,data:Record<string,unknown>){const order=eligible(chat,data.orderId),reason=short(data.reason,1500);if(reason.length<5)throw new StaffError("Describe the issue in at least five characters.");if(chat.tickets.some(t=>t.order_id===order.id&&t.kind==="return"))return;const policy=publicPolicies.find(p=>p.id==="returns")!;chat.tickets.push({id:crypto.randomUUID(),order_id:order.id,kind:"return",status:"draft",reason,sources:[{id:policy.id,title:policy.title,quote:policy.text}],created_at:Date.now()});event(chat,c,"return_draft",{orderId:order.id});}
 function shop(c:Context,r:Request,data:Record<string,unknown>|null){const url=new URL(r.url),view=url.searchParams.get("view");if(!data){if(view==="inbox")return inbox(c,url);if(view==="analytics")return analytics(c);return publicChat(c.state.conversations.find(x=>x.session.id===c.state.customerId)!);}
   const action=String(data.action),staffActions=["takeover","resume","resolve","reply","assign","metadata","note","prepare_return","review_ticket","deliver"];
+  if (action === "review_quality") {
+    const chat = selected(c,data.sessionId);
+    const resolvedAt = chat.session.resolved_at;
+    if (chat.session.mode !== "resolved" || !resolvedAt) throw new StaffError("Resolve this conversation before running a quality review.",409);
+    if (chat.qualityReview?.resolvedAt === resolvedAt) return chat.qualityReview;
+    const previous = chat.events.findLast(event => event.action === "resolve" && event.created_at < resolvedAt);
+    const transcript = qualityTranscript(chat.messages,resolvedAt,previous?.created_at ?? -1);
+    if (!transcript.length) throw new StaffError("There are no messages to review in this resolution cycle.",422);
+    chat.qualityReview = reviewRecord(resolvedAt,transcript,"rules",ruleFindings(transcript));
+    return chat.qualityReview;
+  }
   if(staffActions.includes(action)){
     const member=requireStaff(c),chat=selected(c,data.sessionId);
     if(action==="assign"){
@@ -203,6 +216,13 @@ export async function handleDemo(r:Request,db?:D1Database):Promise<Response|null
       await save(db,c);return json({status:draft.status});
     }
     if(path==="/api/demo/employee"){const member=requireStaff(c);return json({balance:balance(c,member.user_id),requests:c.state.employee.requests.filter(x=>x.owner===member.user_id),name:member.user_id==="demo:admin"?"Alex Rivera":"Jamie Cruz",demo:true});}
+    if (path === "/api/storefront" && data?.action === "prepare_case_brief") {
+      const chat = selected(c, data.sessionId);
+      if (chat.session.mode === "resolved") throw new StaffError("This case is resolved.", 409);
+      const brief = await prepareCaseBrief({...chat, messages: chat.messages.slice(-triageMessageLimit)});
+      if (!brief) throw new StaffError("This conversation has no recent customer messages to brief.", 422);
+      return json(brief);
+    }
     let result:unknown;
     if(path==="/api/staff"){
       if(url.searchParams.get("view")==="team"||data){result=team(c,data);if(data?.action==="invite"){const invite=result as {token:string};result={...result as object,url:`${url.origin}/staff/accept#invite=${invite.token}`};}}

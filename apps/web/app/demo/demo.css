@@ -1,1 +1,14 @@
 .demo-banner{position:relative;z-index:20;background:#163c36;color:#fff;padding:14px 24px;font:13px/1.5 Arial,sans-serif}.demo-banner>div{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.demo-banner strong{font-size:14px}.demo-banner nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:9px;align-items:center}.demo-banner a{color:#e1f5e9;text-decoration:underline}.demo-banner button{color:#fff;background:#ffffff12;border:1px solid #ffffff40;border-radius:6px;padding:6px 10px;cursor:pointer}.demo-banner button:disabled{opacity:.5;cursor:wait}.demo-banner p{margin:8px 0 0}.demo-logins{border-top:1px solid #deded8;margin-top:26px;padding-top:26px;text-align:left}.demo-logins h2{font-size:23px;margin:8px 0}.demo-logins>p{font-size:14px;line-height:1.6}.demo-login-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.demo-login-grid article{display:flex;flex-direction:column;gap:9px;padding:16px;border:1px solid #d8ded8;border-radius:10px;background:#f6f8f3}.demo-login-grid code{font-size:12px;overflow-wrap:anywhere}.demo-login-grid button{font-size:12px;padding:12px 9px;margin-top:4px}.demo-employee{max-width:1100px;margin:auto;padding:40px 24px;font-family:Arial,sans-serif;color:#19372f}.demo-employee header{display:flex;align-items:start;justify-content:space-between;gap:20px;flex-wrap:wrap}.demo-employee h1{font-size:clamp(30px,5vw,48px);margin:18px 0}.demo-employee nav{display:flex;gap:18px;flex-wrap:wrap}.demo-employee .ops-card{margin-top:24px}.demo-employee a{color:#1c5b45}.demo-employee .ops-summary{margin-top:24px}.demo-employee table{min-width:600px}.demo-employee td,.demo-employee th{padding:14px;text-align:left;border-bottom:1px solid #ddd}.demo-customer-button{margin-top:12px;padding:10px 14px;border:1px solid #326e57;border-radius:6px;color:#214e3e;background:#f3f8f0;cursor:pointer}@media(max-width:520px){.demo-banner{padding:12px 16px}.demo-banner nav{gap:8px}.demo-login-grid{grid-template-columns:1fr}.demo-employee{padding:28px 16px}}
+
+.demo-toggle { display: none; }
+
+@media (max-width: 700px) {
+  .demo-banner { padding: 6px 16px; }
+  .demo-banner > div { justify-content: space-between; gap: 4px; }
+  .demo-banner .demo-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  .demo-banner > div > span { flex-basis: 100%; }
+  .demo-toggle[aria-expanded=false] + span,
+  .demo-banner:has(.demo-toggle[aria-expanded=false]) nav { display: none; }
+  .demo-banner nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 10px; }
+  .demo-banner nav :is(a, button) { justify-content: center; text-align: center; }
+}

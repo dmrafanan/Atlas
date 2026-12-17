@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { shopRequest, type ChatSnapshot, type ShopOrder } from "./types";
+import { shopRequest, returnExecutionLabels, type ChatSnapshot, type ShopOrder } from "./types";
 import "../inbox/operations.css";
 
 export function Feedback({messageId,initial,resolution=false}:{messageId?:string;initial?:number;resolution?:boolean}){
@@ -19,5 +19,5 @@ export function ReturnTools({order,chat,onChange}:{order:ShopOrder;chat:ChatSnap
   const [reason,setReason]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   const ticket=chat.tickets?.find(t=>t.order_id===order.id&&t.kind==='return');
   async function run(action:string){setBusy(true);try{onChange(await shopRequest<ChatSnapshot>(action,{orderId:order.id,reason,ticketId:ticket?.id}));setStatus('Saved. All requests are simulated and require staff review.');}catch(e){setStatus(e instanceof Error?e.message:'Could not save return.');}finally{setBusy(false);}}
-  return <section className="hb-customer-tools"><strong>Delivery status: {order.status}</strong>{ticket?<><p>Return request: {ticket.status}</p><p>{ticket.reason}</p>{ticket.sources.map(s=><details key={s.id}><summary>{s.title}</summary><p>{s.quote}</p></details>)}{ticket.status==='draft'&&<button disabled={busy} onClick={()=>void run('confirm_return')}>Confirm return request for staff review</button>}</>:order.delivered_at?<form onSubmit={e=>{e.preventDefault();void run('return_draft');}}><label>What went wrong?<textarea value={reason} onChange={e=>setReason(e.target.value)} maxLength={1500}/></label><button disabled={busy||reason.trim().length<5}>Prepare return draft</button></form>:<p>Need help with this order? Ask the team in chat. Return drafts become available after staff mark this demo order delivered.</p>}<p role="status">{status}</p></section>;
+  return <section className="hb-customer-tools"><strong>Delivery status: {order.status}</strong>{ticket?<><p>Return request: {ticket.execution_status ? returnExecutionLabels[ticket.execution_status] : ticket.status}</p>{ticket.provider_reference&&<p>Sandbox reference: {ticket.provider_reference}</p>}<p>{ticket.reason}</p>{ticket.sources.map(s=><details key={s.id}><summary>{s.title}</summary><p>{s.quote}</p></details>)}{ticket.status==='draft'&&<button disabled={busy} onClick={()=>void run('confirm_return')}>Confirm return request for staff review</button>}</>:order.delivered_at?<form onSubmit={e=>{e.preventDefault();void run('return_draft');}}><label>What went wrong?<textarea value={reason} onChange={e=>setReason(e.target.value)} maxLength={1500}/></label><button disabled={busy||reason.trim().length<5}>Prepare return draft</button></form>:<p>Need help with this order? Ask the team in chat. Return drafts become available after staff mark this demo order delivered.</p>}<p role="status">{status}</p></section>;
 }

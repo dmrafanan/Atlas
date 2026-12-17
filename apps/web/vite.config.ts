@@ -1,5 +1,6 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
+import atlasConfig from "./wrangler.atlas.json";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
 
@@ -53,7 +54,9 @@ export default defineConfig(async () => {
       cloudflare({
         inspectorPort: false,
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-        config: localBindingConfig,
+        config: process.env.ATLAS_CLOUDFLARE === "1"
+          ? { ...localBindingConfig, ...atlasConfig }
+          : localBindingConfig,
       }),
     ],
   };

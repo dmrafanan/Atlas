@@ -1,6 +1,7 @@
 import { database, generateAnswer, getSession, products, snapshot } from "../../store/server";
 import type { Source } from "../../store/catalog";
 import { inbox, analytics, operation, handoff, recordEvent } from "../../store/operations";
+import { investigateReturn } from "../../store/return-agent";
 import { StaffError } from "../../staff/access";
 export const dynamic = "force-dynamic";
 
@@ -70,12 +71,18 @@ export async function POST(request: Request) {
     const startedAt=Date.now();
     let answer;
     const needsPerson=/\b(human|person|agent|staff|specialist|team|manager|complaint|hot|swollen|leaking|smoke|unsafe|burning)\b/i.test(text);
-    if (!needsPerson && /(?:\b(my|where|track|cancel)\b.*\b(order|package|delivery)\b|\bHBR-[A-Z0-9]+\b)/i.test(text)) {
+    if (!needsPerson) {
+      const previous = await db.prepare(`SELECT a.method,c.text AS customerText FROM shop_messages a
+        JOIN shop_messages c ON a.id=c.id||':answer' WHERE a.session_id=? AND a.role='assistant'
+        ORDER BY a.created_at DESC,a.id DESC LIMIT 1`).bind(session.id).first<{method:string|null;customerText:string}>();
+      answer = await investigateReturn(session.id,revision+1,text,previous);
+    }
+    if (!answer && !needsPerson && /(?:\b(my|where|track|cancel)\b.*\b(order|package|delivery)\b|\bHBR-[A-Z0-9]+\b)/i.test(text)) {
       const orders=(await snapshot(session.id)).orders;
       const requested=/\bHBR-[A-Z0-9]+\b/i.exec(text)?.[0].toUpperCase();
       const order=requested ? orders.find(o=>o.id===requested) : orders[0];
       answer={text:order ? `Your simulated order ${order.id} is ${order.status==='delivered'?'marked delivered in the demo':'saved'}. This portfolio demo does not process payments or dispatch physical goods. You can see its items and return requests in My orders. Ask for our team if you need help.` : "I can’t find that order in your browser’s demo session. Open My orders to check your references, or ask to speak to the team. I can only access orders from this session.",sources:[],handoff:false,method:"order_lookup"};
-    } else answer=await generateAnswer(text, typeof data.productId==="string"?data.productId:undefined,JSON.parse(previousSourceRow?.sources||"[]") as Source[]);
+    } else if (!answer) answer=await generateAnswer(text, typeof data.productId==="string"?data.productId:undefined,JSON.parse(previousSourceRow?.sources||"[]") as Source[]);
     // Human takeover or a newer turn invalidates in-flight automatic replies.
     const result=await db.prepare("INSERT OR IGNORE INTO shop_messages(id,session_id,role,text,sources,created_at,method,latency_ms) SELECT ?,id,'assistant',?,?,?,?,? FROM shop_sessions WHERE id=? AND revision=? AND mode='auto'")
       .bind(`${messageId}:answer`,answer.text,JSON.stringify(answer.sources),Date.now(),answer.method,Date.now()-startedAt,session.id,revision+1).run();

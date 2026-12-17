@@ -1,11 +1,11 @@
-import type { ChatSnapshot, ShopSession } from "../store/types";
+import type { StaffChatSnapshot, ShopSession } from "../store/types";
 import type { StaffMember } from "../staff/client";
 import type { AnswerPayload } from "../atlas-data";
 import { answerFromDemoCorpus } from "../atlas-data";
 import { products, publicPolicies, answerFromKnowledge } from "../store/catalog";
 import type { AgentResult, LeaveDraft } from "../employee-client";
 export type DemoEvent = { id:string; action:string; actor_email:string; actor_id:string|null; created_at:number; detail:string };
-export type Conversation = Omit<ChatSnapshot,"events"|"session"> & { session:ShopSession & {customer_name:string;subject:string;waiting_since:number|null};events:DemoEvent[] };
+export type Conversation = Omit<StaffChatSnapshot,"events"|"session"> & { session:ShopSession & {customer_name:string;subject:string;waiting_since:number|null};events:DemoEvent[] };
 export type Invite = {id:string;email:string;role:"admin"|"agent";token:string;created_at:number;expires_at:number;accepted_at:number|null;revoked_at:number|null;delivery:string};
 export type DemoState = {
   members:StaffMember[]; credentials:Record<string,string>; invites:Invite[]; conversations:Conversation[]; customerId:string;
@@ -30,9 +30,10 @@ export function seedDemo(now=Date.now()):DemoState {
     {name:"Sofia Ramos",subject:"Return draft awaiting confirmation",mode:"human",product:"bluetooth-speaker",question:"My speaker no longer holds a charge. Can you prepare a return request?",reply:"I’ve prepared a return draft using the returns policy. Open My orders to review the details, then confirm before we can approve it.",tags:["return","confirmation"],priority:"high",ticket:"draft"},
     {name:"Liam Flores",subject:"Warranty evidence shared",mode:"resolved",product:"wireless-headphones",question:"Where can I find your warranty conditions?",reply:"I’ve shared the warranty policy above. We’ll review any future claim against its conditions rather than promise a replacement in advance.",tags:["warranty","completed"],priority:"normal",ticket:"resolved"},
     {name:"Emma Castillo",subject:"Shopping assistant recommendation",mode:"auto",product:"wireless-mouse",question:"What connectivity options does the wireless mouse support?",reply:"Thank you, that helps me compare it with my current setup.",tags:["presales"],priority:"normal",ticket:"none"},
+    {name:"Bianca Reyes",subject:"Refund promise · QA sample",mode:"resolved",product:"bluetooth-speaker",question:"The speaker won’t charge. Can you refund my order?",reply:"Your payment has been refunded.",tags:["return","qa-sample"],priority:"normal",ticket:"approved"},
   ];
   const conversations:Conversation[]=scenarios.map((s,i)=>{
-    const id=demoId(i+1),base=now-(i+1)*3*3600000,agent=i===5?members[2]:members[1];
+    const id=demoId(i+1),base=now-(i+1)*3*3600000,agent=i===5?members[2]:members[1],qaSample=s.tags.includes("qa-sample");
     const answered=answerFromKnowledge(s.question,s.product,[]),policy=publicPolicies.find(p=>p.id===(s.tags.includes("return")?"returns":"warranty"))||publicPolicies[0];
     const p=products.find(p=>p.id===s.product)!;
     const resolved=s.mode==="resolved", waiting=s.mode==="waiting";
@@ -47,11 +48,11 @@ export function seedDemo(now=Date.now()):DemoState {
       if(!waiting)c.messages.push({id:`${id}:3`,role:"staff",staff_email:agent.email,text:s.reply,sources:s.tags.includes("return")?[{id:policy.id,title:policy.title,quote:policy.text}]:[],created_at:base+180000,method:"seeded_staff_reply"});
       if(!waiting)c.events.push({id:`${id}:reply`,action:"first_reply",actor_email:agent.email,actor_id:agent.user_id,detail:JSON.stringify({response_ms:120000}),created_at:base+180000});
       c.tickets.push({id:`ticket-demo-${i+1}`,order_id:c.orders[0]?.id||null,kind:s.tags.includes("return")?"return":"handoff",status:["handoff","resolved"].includes(s.ticket)?(resolved?"resolved":"pending"):s.ticket,reason:s.question,sources:s.tags.includes("return")?[{id:policy.id,title:policy.title,quote:policy.text}]:[],created_at:base+120000});
-      if(!waiting)c.notes!.push({id:`note-demo-${i}`,text:resolved?"Outcome verified with the fictional customer. Evidence and case history retained for review.":"Order and product checked. Keep the customer informed and record the next step here.",staff_email:agent.email,created_at:base+200000});
+      if(!waiting)c.notes!.push({id:`note-demo-${i}`,text:qaSample?"Fictional quality review example. The return was approved in the demo.":resolved?"Outcome verified with the fictional customer. Evidence and case history retained for review.":"Order and product checked. Keep the customer informed and record the next step here.",staff_email:agent.email,created_at:base+200000});
       if(resolved){
-        c.messages.push({id:`${id}:4`,role:"customer",text:"That answers my question. Thank you for helping me today!",sources:[],created_at:base+1600000});
+        c.messages.push({id:`${id}:4`,role:"customer",text:qaSample?"I’m confused. I thought this store didn’t take a payment.": "That answers my question. Thank you for helping me today!",sources:[],created_at:base+1600000});
         c.events.push({id:`${id}:resolve`,action:"resolve",actor_email:agent.email,actor_id:agent.user_id,detail:JSON.stringify({resolution_ms:1740000}),created_at:base+1800000});
-        c.feedback.push({message_id:null,rating:i===5?4:5,comment:"Clear explanation and helpful support."});
+        c.feedback.push({message_id:null,rating:qaSample?2:i===5?4:5,comment:qaSample?"The refund explanation was unclear.":"Clear explanation and helpful support."});
       }
     }
     return c;

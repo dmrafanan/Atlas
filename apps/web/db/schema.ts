@@ -92,3 +92,21 @@ export const shopTickets=sqliteTable("shop_tickets",{id:text("id").primaryKey(),
 export const shopFeedback=sqliteTable("shop_feedback",{id:text("id").primaryKey(),sessionId:text("session_id").notNull().references(()=>shopSessions.id),messageId:text("message_id").references(()=>shopMessages.id),rating:integer("rating").notNull(),comment:text("comment").notNull().default(""),createdAt:integer("created_at").notNull()});
 export const shopRecovery=sqliteTable("shop_recovery",{tokenHash:text("token_hash").primaryKey(),sessionId:text("session_id").notNull().unique().references(()=>shopSessions.id),expiresAt:integer("expires_at").notNull()});
 export const shopAccess=sqliteTable("shop_access",{tokenHash:text("token_hash").primaryKey(),sessionId:text("session_id").notNull().references(()=>shopSessions.id),expiresAt:integer("expires_at").notNull()});
+
+export const returnExecutions = sqliteTable("return_executions", {
+  ticketId: text("ticket_id").primaryKey().notNull().references(() => shopTickets.id),
+  traceId: text("trace_id").notNull().unique(),
+  status: text("status").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: integer("next_attempt_at").notNull(),
+  leaseId: text("lease_id"),
+  leaseUntil: integer("lease_until"),
+  lastError: text("last_error"),
+  providerReference: text("provider_reference"),
+});
+
+export const sandboxReturns = sqliteTable("sandbox_returns", {
+  ticketId: text("ticket_id").primaryKey().notNull().references(() => returnExecutions.ticketId),
+  reference: text("reference").notNull().unique(),
+  createdAt: integer("created_at").notNull(),
+});

@@ -4,11 +4,16 @@ import { demoAccounts } from "./accounts";
 import "./demo.css";
 type Status={demo:boolean;member:{email:string;role:string}|null};
 export function DemoBanner(){
+  const [expanded, setExpanded] = useState(false);
   const [status,setStatus]=useState<Status|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
   useEffect(()=>{fetch("/api/demo/status",{cache:"no-store"}).then(async r=>r.ok?await r.json() as Status:null).then(setStatus).catch(()=>{});},[]);
   async function run(path:string,body:object,next:string){setBusy(true);setError("");try{const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error||"Could not update demo.");location.assign(next);}catch(e){setError(e instanceof Error?e.message:"Could not update demo.");setBusy(false);}}
   if(!status?.demo)return null;
-  return <aside className="demo-banner" aria-label="Fictional demo workspace"><div><strong>Demo workspace</strong><span>Fictional customers, orders and leave. Changes stay in this browser’s demo.</span></div><nav aria-label="Demo controls"><a href="/inbox">Staff inbox</a><a href="/employee">Employee portal</a>{status.member?.role==="admin"&&<><a href="/staff/team">Manage team</a><a href="/staff/hr">Leave reviews</a></>}<a href="/">Customer view</a>{demoAccounts.map(a=><button key={a.role} disabled={busy} onClick={()=>void run("/api/demo/login",a,a.role==="admin"?"/staff/analytics":"/employee")}>Switch to {a.role==="admin"?"admin":"employee"}</button>)}<button disabled={busy||!status.member} onClick={()=>void run("/api/demo/reset",{},location.pathname)}>Reset sample data</button><button disabled={busy} onClick={()=>void run("/api/demo/exit",{},"/staff")}>Exit demo</button></nav>{error&&<p role="alert">{error}</p>}</aside>;
+  return <aside className="demo-banner" aria-label="Fictional demo workspace"><div><strong>Demo workspace</strong>
+    <button className="demo-toggle" aria-expanded={expanded} aria-controls="demo-controls" onClick={() => setExpanded(!expanded)}>
+      {expanded ? "Hide controls" : "Controls"} <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+    </button>
+    <span>Fictional customers, orders and leave. Changes stay in this browser’s demo.</span></div><nav id="demo-controls" aria-label="Demo controls">{!/^\/(inbox|employee|support|staff\/(analytics|team|hr))\/?$/.test(location.pathname)&&<a href="/inbox">Staff workspace</a>}{demoAccounts.map(a=><button key={a.role} disabled={busy} onClick={()=>void run("/api/demo/login",a,a.role==="admin"?"/staff/analytics":"/employee")}>Switch to {a.role==="admin"?"admin":"employee"}</button>)}<button disabled={busy||!status.member} onClick={()=>void run("/api/demo/reset",{},location.pathname)}>Reset sample data</button><button disabled={busy} onClick={()=>void run("/api/demo/exit",{},"/staff")}>Exit demo</button></nav>{error&&<p role="alert">{error}</p>}</aside>;
 }
 export function DemoLogins(){
   const [busy,setBusy]=useState(""),[error,setError]=useState("");

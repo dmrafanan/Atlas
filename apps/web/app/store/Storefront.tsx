@@ -54,7 +54,14 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
     shopRequest<ChatSnapshot>().then(setChat).catch(()=>{});
   },[]);
   useEffect(()=>{if(ready) localStorage.setItem("harbor-cart-v1",JSON.stringify(cart));},[cart,ready]);
-  useEffect(()=>{if(panel==="orders")void shopRequest<ChatSnapshot>().then(setChat).catch(e=>setError(e.message));},[panel]);
+  useEffect(()=>{
+    if(panel!=="orders") return;
+    let active = true;
+    const refresh = () => shopRequest<ChatSnapshot>().then(result => { if(active) setChat(result); }).catch(error => { if(active) setError(error.message); });
+    void refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => { active = false; clearInterval(timer); };
+  },[panel]);
   useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),3000);return()=>clearTimeout(t);},[notice]);
   useEffect(()=>{
     if(!chatOpen)return;
@@ -68,7 +75,7 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
   let filtered=products.filter(p=>(category==="All products"||p.category===category)&&`${p.name} ${p.description} ${p.features.join(" ")}`.toLowerCase().includes(search.toLowerCase()));
   if(sort==="price-asc")filtered=[...filtered].sort((a,b)=>a.price-b.price);
   if(sort==="price-desc")filtered=[...filtered].sort((a,b)=>b.price-a.price);
-  const browse=(cat="All products")=>{setCategory(cat);setMobileMenu(false);if(productSlug){window.location.href=`/?category=${encodeURIComponent(cat)}#shop`;return;}document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});};
+  const browse=(cat="All products")=>{setCategory(cat);setMobileMenu(false);if(productSlug){window.location.href=`/?category=${encodeURIComponent(cat)}#shop`;return;}requestAnimationFrame(() => document.getElementById("shop")?.scrollIntoView({behavior:"smooth"}));};
   useEffect(()=>{const c=new URLSearchParams(window.location.search).get("category");if(c&&categories.includes(c))setCategory(c);},[]);
   function add(p:Product){
     checkoutId.current=null;
@@ -139,8 +146,8 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
     <section className="hb-help-banner" id="help"><span className="hb-help-emblem"><Sparkles size={30}/></span><div><span className="hb-eyebrow">MEET YOUR SHOPPING SIDEKICK.</span><h2>A good answer changes everything.</h2><p>Compare the details. Find your fit. Get to know the fine print.<br/>Harbor’s assistant is here to help you feel sure.</p></div><button className="hb-button hb-button-dark" onClick={()=>{setChatOpen(true);setPanel(null);}}>Let’s find your answer <MessageCircle size={18}/></button></section>
     </main>
     <footer className="hb-footer"><div className="hb-footer-top"><div><a href="/" className="hb-brand"><Waves/><span>harbor.</span></a><p>Good tech. Better everyday.</p></div><div><strong>THE COLLECTION</strong><button onClick={()=>browse("Audio")}>Audio</button><button onClick={()=>browse("Workspace")}>Workspace</button><button onClick={()=>browse("Accessories")}>Accessories</button></div><div><strong>HERE TO HELP</strong><button onClick={()=>setPanel("policies")}>Shipping & returns</button><button onClick={()=>setPanel("orders")}>My demo orders</button><button onClick={()=>setChatOpen(true)}>Talk to Harbor</button></div><div className="hb-footer-note"><span>BUILT WITH A LITTLE INTELLIGENCE.</span><p>A fictional store. A working shopping experience.<br/>Explore the assistant, try a demo order, and see how the team handles a handoff.</p><a href="/inbox">Open the staff inbox <ArrowRight size={14}/></a></div></div><div className="hb-footer-bottom"><span>© {new Date().getFullYear()} Harbor Electronics · A portfolio project by Daniel Marco Rafanan</span><span>Illustrative photography. Fictional products. No real payments.</span><a href="/portfolio">Behind the project <ArrowRight size={12}/></a></div></footer>
-    {notice&&<div className="hb-toast" role="status"><CheckCircle2 size={18}/>{notice}<button onClick={()=>{setPanel("cart");setPlaced(null);}}>View bag <ArrowRight size={14}/></button></div>}
-    {!chatOpen&&<button className="hb-chat-launcher" onClick={()=>{setChatOpen(true);setError("");}}><span className="hb-chat-icon"><MessageCircle size={22}/></span><span>Good questions?<strong>Ask Harbor.</strong></span><Plus size={17}/></button>}
+    {notice&&!chatOpen&&!panel&&<div className="hb-toast" role="status"><CheckCircle2 size={18}/>{notice}<button onClick={()=>{setPanel("cart");setPlaced(null);}}>View bag <ArrowRight size={14}/></button></div>}
+    {!chatOpen&&<button className="hb-chat-launcher" aria-label="Ask Harbor" onClick={()=>{setChatOpen(true);setError("");}}><span className="hb-chat-icon"><MessageCircle size={22}/></span><span>Good questions?<strong>Ask Harbor.</strong></span><Plus size={17}/></button>}
     {chatOpen&&<section className="hb-chat" aria-label="Harbor shopping assistant"><header><span className="hb-chat-avatar"><Waves size={23}/></span><div><strong>Ask Harbor<span/></strong><small>{chat?.session.mode==="human"?"You’re talking with the team":chat?.session.mode==="waiting"?"Waiting for the team":chat?.assistant||"Your shopping sidekick"}</small></div><button className="hb-icon" aria-label="Close chat" onClick={()=>{setChatOpen(false);setError("");}}><X size={20}/></button></header>
       <div className="hb-chat-messages" ref={scroll} role="log" aria-live="polite"><div className="hb-chat-intro"><span><Sparkles size={20}/></span><h3>A little help finding your thing?</h3><p>Ask about products, delivery, or returns. I’ll show you where the answer comes from.</p></div>
         {!chat?.messages.length&&<div className="hb-chat-suggestions">{["Which headphones have noise cancellation?","What’s your return policy?","What’s good for a desk setup?"].map(q=><button key={q} disabled={busy} onClick={()=>void send(q)}>{q}<ArrowRight size={13}/></button>)}</div>}

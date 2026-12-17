@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "test:operations": "node --experimental-strip-types --test tests/support-operations.test.mjs",
     "test:employee": "node --experimental-strip-types --test tests/employee-client.test.mjs tests/employee-gateway.test.mjs",
-    "test:demo": "node --experimental-strip-types --test tests/demo-workspace.test.mjs"
+    "test:demo": "node --experimental-strip-types --test tests/demo-workspace.test.mjs",
+    "build:cloudflare": "ATLAS_CLOUDFLARE=1 npm run build"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",

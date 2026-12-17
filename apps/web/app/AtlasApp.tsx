@@ -866,7 +866,7 @@ export function AtlasApp() {
                           <div className="trace-row">
                             <span>
                               <Sparkles size={13} />
-                              {message.trace.provider === "gemini" ? "Gemini"
+                              {message.trace.provider === "grok" ? "Grok" : message.trace.provider === "gemini" ? "Gemini"
                                 : message.trace.provider === "openai" ? "OpenAI"
                                   : message.trace.provider}
                             </span>
