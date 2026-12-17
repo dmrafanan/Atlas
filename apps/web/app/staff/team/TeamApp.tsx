@@ -23,7 +23,7 @@ function TeamContent() {
     try { setTeam(await staffRequest<Team>(undefined, {}, "team")); }
     catch (e) { if (e instanceof StaffRequestError && e.status === 403) { setTeam(null); setCreated(null); } setError(e instanceof Error ? e.message : "The team could not be loaded."); }
   }, []);
-  useEffect(() => { void refresh(); const timer = setInterval(refresh, 15000); return () => clearInterval(timer); }, [refresh]);
+  useEffect(()=>{const start=setTimeout(refresh,0);const timer=setInterval(refresh,15000);return()=>{clearTimeout(start);clearInterval(timer);}}, [refresh]);
   async function invite(event: FormEvent) {
     event.preventDefault(); if (busy) return; setBusy(true); setError(""); setCreated(null); setCopied(false);
     try { setCreated(await staffRequest<Created>("invite", { email, role })); setEmail(""); await refresh(); }

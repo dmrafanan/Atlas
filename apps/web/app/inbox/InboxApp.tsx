@@ -28,7 +28,7 @@ function Workspace({member,cases}:{member:StaffMember;cases:boolean}){
     target?.scrollIntoView({ block: selected ? "start" : "center" });
   }, [selected]);
   const current=useRef(""),pending=useRef<{text:string;id:string;session:string}|null>(null),waiting=useRef(0),log=useRef<HTMLDivElement>(null);
-  current.current=selected;
+  useEffect(()=>{current.current=selected;},[selected]);
   const refresh=useCallback(async()=>{
     const params=new URLSearchParams({q:search,mode,page:String(page),mine:mine?'1':'0',...(selected?{session:selected}:{})});
     try{const result=await shopRequest<InboxResponse>(undefined,{},`inbox&${params}`);if(current.current!==selected)return;
@@ -36,7 +36,7 @@ function Workspace({member,cases}:{member:StaffMember;cases:boolean}){
       waiting.current=result.waiting;setData(result);if(result.conversation)setConversation(result.conversation);setError("");
     }catch(e){if(e instanceof ShopRequestError&&e.status===403){setConversation(null);setSelected("");}setError(e instanceof Error?e.message:'The inbox is unavailable.');}
   },[selected,search,mode,page,mine,notifications]);
-  useEffect(()=>{void refresh();const timer=setInterval(refresh,5000);return()=>clearInterval(timer);},[refresh]);
+  useEffect(()=>{const start=setTimeout(refresh,0);const timer=setInterval(refresh,5000);return()=>{clearTimeout(start);clearInterval(timer);}},[refresh]);
   useEffect(()=>{log.current?.scrollTo({top:log.current.scrollHeight,behavior:'smooth'});},[conversation?.messages.length]);
   async function act(action:string,payload:Record<string,unknown>={}){
     if(!selected||busy)return;setBusy(true);setError("");

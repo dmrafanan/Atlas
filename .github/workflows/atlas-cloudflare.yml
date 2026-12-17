@@ -4,7 +4,7 @@ on:
     branches: [main, atlas-cloudflare-release]
     paths:
       - 'apps/web/**'
-      - 'scripts/eval-loader.mjs'
+      - 'scripts/eval-*.mjs'
       - '.github/workflows/atlas-cloudflare.yml'
   workflow_dispatch:
 permissions:
