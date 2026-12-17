@@ -39,6 +39,10 @@ jobs:
       - run: python -m pytest tests/test_employee_agent.py
         env:
           ATLAS_TEST_EMPLOYEE_DATABASE_URL: postgresql+psycopg://atlas:atlas@localhost:5432/atlas_test
+      - name: Enable pgvector before the first adapter registration
+        run: psql -h localhost -U atlas -d atlas_test -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
+        env:
+          PGPASSWORD: atlas
       - run: python -m atlas.cli db-init && python -m atlas.cli index
         env:
           ATLAS_DATABASE_URL: postgresql+psycopg://atlas:atlas@localhost:5432/atlas_test
