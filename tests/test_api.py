@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -125,7 +126,32 @@ def test_document_catalog_filters_by_role_and_version() -> None:
     }
 
 
-def test_evaluation_summary_exposes_saved_runs() -> None:
+def test_evaluation_summary_exposes_saved_runs(tmp_path: Path, monkeypatch) -> None:
+    # Local benchmark outputs are ignored by Git. Use isolated API fixtures.
+    results = tmp_path / "results"
+    results.mkdir()
+    smoke = tmp_path / "smoke.json"
+    monkeypatch.setattr(settings, "eval_results_path", results)
+    monkeypatch.setattr(settings, "load_smoke_path", smoke)
+    for i in range(5):
+        run = {
+            "created_at": f"2026-01-0{i + 1}T00:00:00Z",
+            "pipeline": "test",
+            "case_count": 23,
+            "metrics": {"recall_at_5": i / 4},
+        }
+        (results / f"test-{i}.json").write_text(json.dumps(run))
+    smoke.write_text(json.dumps({
+        "created_at": "2026-01-06T00:00:00Z",
+        "target": "http://localhost",
+        "requests": 50,
+        "concurrency": 5,
+        "success_count": 50,
+        "failure_count": 0,
+        "success_rate": 1.0,
+        "throughput_requests_per_second": 10,
+        "latency_ms": {"p50": 1, "p95": 2, "max": 3},
+    }))
     response = TestClient(app).get("/v1/evaluations/latest")
 
     assert response.status_code == 200
