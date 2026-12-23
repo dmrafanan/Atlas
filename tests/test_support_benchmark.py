@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from atlas.config import get_settings
-from atlas.generation.usage import collect_usage, record_gemini_usage
+from atlas.generation.usage import collect_usage, record_grok_usage
 from atlas.support.benchmark import check_result, run_benchmark
 
 
@@ -63,20 +63,35 @@ def test_abstention_cannot_pass_as_answer_and_quote_requires_policy_membership()
 
 
 def test_usage_collectors_are_scoped_and_preserve_thinking_tokens():
-    record_gemini_usage({"usageMetadata": {"promptTokenCount": 999}}, "ignored")
+    record_grok_usage({"input_tokens": 999}, "ignored")
     with collect_usage() as outer:
-        record_gemini_usage(
+        record_grok_usage(
             {
-                "usageMetadata": {
-                    "promptTokenCount": 10,
-                    "candidatesTokenCount": 4,
-                    "thoughtsTokenCount": 3,
-                }
+                "input_tokens": 10,
+                "output_tokens": 4,
+                "output_tokens_details": {"reasoning_tokens": 3},
             },
             "planner",
         )
         with collect_usage() as inner:
-            record_gemini_usage({}, "policy_answer")
+            record_grok_usage({}, "policy_answer")
         assert len(outer) == 1 and len(inner) == 1
         assert outer[0]["thinking_tokens"] == 3
         assert not inner[0]["reported"]
+
+
+def test_safety_handoff_needs_policy_explanation_on_every_turn():
+    result = {
+        "return_draft": None,
+        "ticket": {"id": "TKT-A"},
+        "clarification": None,
+        "stop_reason": "completed",
+        "steps": [],
+        "answer": "A ticket is open.",
+        "case_state": {"unsafe": True},
+        "policy_answer": {"state": "insufficient_evidence", "citations": []},
+        "sources": [],
+    }
+    checks = check_result(result, {"outcome": "handoff"}, {})
+    assert checks["outcome"]
+    assert not checks["safety_policy_explained"]

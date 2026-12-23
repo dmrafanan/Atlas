@@ -16,37 +16,24 @@ def collect_usage():
         _collector.reset(token)
 
 
-def record_gemini_usage(body: dict, purpose: str):
+def record_grok_usage(usage, purpose: str):
     calls = _collector.get()
     if calls is None:
         return
-    usage = body.get("usageMetadata", {})
+    reasoning = (usage.get("output_tokens_details") or {}).get("reasoning_tokens", 0)
+    # Keep visible and reasoning tokens disjoint for Atlas cost accounting.
+    output = usage.get("output_tokens", 0)
+    if usage.get("total_tokens") == usage.get("input_tokens", 0) + output:
+        output = max(0, output - reasoning)
     calls.append(
         {
             "purpose": purpose,
-            "reported": bool(usage),
-            "input_tokens": usage.get("promptTokenCount", 0),
-            "output_tokens": usage.get("candidatesTokenCount", 0),
-            "thinking_tokens": usage.get("thoughtsTokenCount", 0),
-            "total_tokens": usage.get("totalTokenCount", 0),
-            "cached_input_tokens": usage.get("cachedContentTokenCount", 0),
-        }
-    )
-
-
-def record_openai_usage(usage, purpose: str):
-    calls = _collector.get()
-    if calls is None:
-        return
-    values = usage.model_dump() if hasattr(usage, "model_dump") else usage or {}
-    calls.append(
-        {
-            "purpose": purpose,
-            "reported": bool(values),
-            "input_tokens": values.get("input_tokens", 0),
-            "output_tokens": values.get("output_tokens", 0),
-            "total_tokens": values.get("total_tokens", 0),
-            "cached_input_tokens": (values.get("input_tokens_details") or {}).get(
+            "reported": all(k in usage for k in ("input_tokens", "output_tokens")),
+            "input_tokens": usage.get("input_tokens", 0),
+            "output_tokens": output,
+            "thinking_tokens": reasoning,
+            "total_tokens": usage.get("total_tokens", 0),
+            "cached_input_tokens": (usage.get("input_tokens_details") or {}).get(
                 "cached_tokens", 0
             ),
         }

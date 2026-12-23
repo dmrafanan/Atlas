@@ -97,3 +97,44 @@ recovery, logout and revocation on the hosted app.
 The private knowledge gateway additionally needs a reachable Python backend and
 matching signing secrets; see `knowledge-workspace.md`. Public storefront features
 and D1 support operations do not require that Python service.
+
+## Sandbox return execution
+
+The connected return agent and n8n integration are described in
+[Atlas sandbox return workflow](return-workflow.md).
+
+## Support quality review
+
+In **Live inbox** or **Orders & cases**, filter by **Resolved**, open a
+conversation, and select **Run quality review**. Staff can inspect the flagged
+reply, supporting policy when applicable, and a suggested next step. A review
+is saved with the current resolution cycle and is visible under the existing
+case permissions. It does not send a message or change the case outcome.
+
+With the existing Grok configuration, Atlas reviews up to the latest 40
+messages from the resolution cycle against the current public policies. It
+validates all returned quotes against their original messages or policies.
+Verified rules flag unanswered cases, explicit claims of payment refunds and
+return periods that contradict the current policy. When there is no reply in
+a complete transcript the rule is sufficient. Otherwise Atlas merges validated
+Grok findings with the rules and marks overlapping evidence once. A failed
+model validation leaves the review unsaved for retry. The public demo uses
+the rules alone. In a fresh fictional demo workspace, open **Refund promise · QA
+sample** for a case with a flagged reply and policy excerpt.
+
+## Support triage
+
+Open an active conversation in **Live inbox** or **Orders & cases** and select
+**Prepare case brief**. The brief links to the customer's issue and the latest
+reply, shows the verified order and return or handoff status when available,
+and includes relevant policy, missing details and a suggested next step.
+**Use suggested reply** copies the suggestion into an empty reply box for editing.
+**Send reply** is the existing staff action that publishes it to the customer.
+
+The brief uses recent messages from the selected case and the same staff and
+assignment permissions as the inbox. When configured, Grok can select an exact
+customer quote from recent messages. Atlas checks the quote against the case
+and builds order facts, return status and reply suggestions from its records
+and templates. The public sample workspace and provider failures use the
+labeled rule-based brief. Briefs stay in the open workspace. A case update
+requires preparing a fresh brief.

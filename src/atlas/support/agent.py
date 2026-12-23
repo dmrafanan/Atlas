@@ -13,6 +13,7 @@ from atlas.generation.grounded import (
     GenerationTimeoutError,
     GenerationUnavailableError,
 )
+from atlas.retrieval.lexical import tokenize
 from atlas.support.knowledge import build_support_retriever, load_policies
 
 
@@ -55,8 +56,9 @@ Set question and missing_fields. Read case_context and recent_messages to contin
 the same issue after a short reply. Customer statements are not verified order facts.
 Ask for an issue description before preparing a return. General policy questions
 need no order reference. Summaries of policy are generated separately with citations.
-If a customer already described the problem or return reason, set issue_description
-to an exact verbatim quote from their message; do not ask them to repeat it.
+Use case_context.state.issue_description as the verified return reason. A product
+name, a return request, or an order number alone is not a reason. If the reason is
+absent, ask for issue_description. Only tools in executed_tools ran this turn.
 Do not repeat a successful tool with the same query. Do not claim actions happened.
 If a tool returns an error, first satisfy its stated prerequisite, then retry it.
 For a person request, search_knowledge MUST precede handoff, even without an order.
@@ -69,63 +71,24 @@ The server executes tools and composes the final answer from their verified resu
 """
 
 
-def gemini_decision(settings, request: SupportRequest, steps: list, remaining: float,
+def grok_decision(settings, request: SupportRequest, steps: list, remaining: float,
                     context=None) -> Decision:
-    import httpx
+    from atlas.generation.grok import structured_response
 
-    key = settings.gemini_api_key.get_secret_value().strip()
-    model = settings.generation_model.removeprefix("models/")
-    if settings.generation_provider != "gemini" or not key:
-        raise GenerationUnavailableError(
-            "The support agent needs the configured Gemini provider. "
-            "Choose the offline workflow to try the tools without a model."
-        )
-    if not re.fullmatch(r"gemini-[A-Za-z0-9._-]+", model):
-        raise GenerationUnavailableError("Configure a valid Gemini model on the server.")
+    schema = Decision.model_json_schema()
+    schema["required"] = list(schema["properties"])
+    for field in schema["properties"].values():
+        field.pop("default", None)
+    text, _ = structured_response(
+        settings, instructions=PLANNER_INSTRUCTIONS,
+        data=json.dumps({"request": request.model_dump(), "case_context": context,
+                         "executed_tools": steps}),
+        schema=schema, purpose="planner", limit=1024, timeout=min(25, remaining),
+    )
     try:
-        response = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            headers={"x-goog-api-key": key}, timeout=min(25, remaining),
-            follow_redirects=False,
-            json={
-                "systemInstruction": {"parts": [{"text": PLANNER_INSTRUCTIONS}]},
-                "contents": [{"role": "user", "parts": [{"text": json.dumps({
-                    "request": request.model_dump(), "case_context": context,
-                    "executed_tools": steps,
-                })}]}],
-                "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "responseJsonSchema": Decision.model_json_schema(),
-                    "maxOutputTokens": 1024,
-                },
-                "store": False,
-            },
-        )
-    except httpx.TimeoutException as exc:
-        raise GenerationTimeoutError("Support agent timed out. No paid fallback was used.") from exc
-    except httpx.RequestError as exc:
-        raise GenerationUnavailableError("Gemini could not be reached. Please try again.") from exc
-    if response.status_code == 429:
-        raise GenerationUnavailableError(
-            "Gemini's request or token quota is exhausted. Please try again later."
-        )
-    if response.status_code != 200:
-        raise GenerationUnavailableError(
-            "Gemini could not select a support tool. Check model access and quota."
-        )
-    try:
-        from atlas.generation.usage import record_gemini_usage
-
-        body = response.json()
-        record_gemini_usage(body, "planner")
-        candidate = body["candidates"][0]
-        if candidate.get("finishReason") != "STOP":
-            raise ValueError("Incomplete decision")
-        body = "".join(p.get("text", "") for p in candidate["content"]["parts"]
-                       if not p.get("thought"))
-        return Decision.model_validate_json(body)
-    except (KeyError, IndexError, TypeError, ValueError) as exc:
-        raise GenerationUnavailableError("Gemini returned an invalid tool selection.") from exc
+        return Decision.model_validate_json(text)
+    except ValueError as exc:
+        raise GenerationUnavailableError("Grok returned an invalid tool selection.") from exc
 
 
 def workflow_decision(request: SupportRequest, steps: list, context=None) -> Decision:
@@ -180,6 +143,22 @@ def run_support(request: SupportRequest, settings, store, decide=None) -> dict:
     return run_turn(request, settings, store, decide)
 
 
+def acknowledgement(query: str, state: dict) -> str:
+    """Acknowledge the reported problem once, without implying an action or remedy."""
+    if state.get("acknowledged") or state.get("intent") == "policy":
+        return ""
+    if state.get("unsafe"):
+        return "I’m sorry this happened. Thank you for flagging the safety issue."
+    if re.search(r"\b(late|overdue|delayed|still waiting|hasn.t arrived)\b", query, re.I):
+        return "I’m sorry you’re still waiting for your delivery."
+    if re.search(r"\b(broken|defective|damaged|faulty|no sound|not working|doesn.t work)\b",
+                 query, re.I):
+        return "I’m sorry the item isn’t working as expected."
+    if re.search(r"\b(frustrat\w*|upset|angry|disappointed|worried)\b", query, re.I):
+        return "I’m sorry this has been difficult. Let’s look at what I can do."
+    return ""
+
+
 def run_tools(request: SupportRequest, settings, store, decide=None, context=None) -> dict:
     customers = {c["id"] for c in store.snapshot()["customers"]}
     if request.customer_id not in customers:
@@ -204,17 +183,38 @@ def run_tools(request: SupportRequest, settings, store, decide=None, context=Non
         if remaining <= 0:
             stop = "time_limit"
             break
-        if decide:
+        state = (context or {}).get("state", {})
+        if request.mode == "agent" and state.get("unsafe") and state.get("intent") != "policy":
+            # Safety is a mandatory route even if the planner would finish on a short reply.
+            choice = (Decision(tool="handoff") if evidence else Decision(
+                tool="search_knowledge", query="unsafe product specialist handoff escalation",
+            ))
+        elif decide:
             choice = decide(request, steps)
         elif request.mode == "workflow":
             choice = workflow_decision(request, steps, context)
         else:
-            choice = gemini_decision(settings, request, steps, remaining, context)
-        state = (context or {}).get("state", {})
-        description = " ".join(choice.issue_description.split())
-        issue = " ".join(state.get("issue", "").split())
-        if len(description) >= 5 and description in issue:
-            state["issue_description"] = description
+            choice = grok_decision(settings, request, steps, remaining, context)
+        # Only the conversation layer can establish a reason from customer text.
+        # A verbatim planner quote could merely repeat the request to return.
+        if (request.mode == "agent" and state.get("intent") == "return"
+                and not state.get("unsafe")):
+            if not request.order_id or not state.get("issue_description"):
+                choice = Decision(
+                    tool="ask_customer", missing_fields=["order_id", "issue_description"],
+                )
+            elif choice.tool == "prepare_return":
+                if order is None:
+                    choice = Decision(tool="lookup_order")
+                elif "harbor-returns" not in {e["document_id"] for e in evidence.values()}:
+                    choice = Decision(tool="search_knowledge", query="returns refunds policy")
+        if state.get("intent") == "policy" and choice.tool in {"handoff", "prepare_return"}:
+            choice = (Decision(tool="finish") if evidence else
+                      Decision(tool="search_knowledge", query=request.query))
+        if request.mode == "agent" and choice.tool == "handoff" and not evidence:
+            query = ("late delivery shipping escalation policy" if state.get("intent") == "delivery"
+                     else "specialist handoff escalation policy")
+            choice = Decision(tool="search_knowledge", query=query)
         if choice.tool == "ask_customer":
             fields = [field for field in (choice.missing_fields or ["issue_description"])
                       if not (request.order_id if field == "order_id" else
@@ -305,6 +305,10 @@ def run_tools(request: SupportRequest, settings, store, decide=None, context=Non
             steps.append({"tool": choice.tool, "query": choice.query, "status": "ok",
                           "result": result, "latency_ms": round((monotonic()-started)*1000)})
             seen.add(signature)
+            # Policy-only requests have no action to plan after retrieval.
+            # The citation-checked answer stage can now answer or abstain.
+            if state.get("intent") == "policy" and choice.tool == "search_knowledge":
+                break
             # End after a persisted action, avoiding a provider failure on a
             # needless final planner call after the action has already succeeded.
             if ticket is not None or draft is not None:
@@ -318,6 +322,10 @@ def run_tools(request: SupportRequest, settings, store, decide=None, context=Non
     # User-facing claims are rendered from tool results. The planner cannot invent
     # order details, citations, approvals, or completed actions in its final text.
     paragraphs = []
+    response = acknowledgement(request.query, state)
+    if response:
+        paragraphs.append(response)
+        state["acknowledged"] = True
     if order:
         paragraphs.append(f"{order['id']} · {order['product']}: "
                           f"{order['status'].replace('_', ' ')}. " + (
@@ -345,7 +353,14 @@ def run_tools(request: SupportRequest, settings, store, decide=None, context=Non
                 missing, state.get("intent"),
             )}
 
-    policy = policy_answer(request, settings, list(retrieved.values()), context, deadline)
+    # A verified tracking lookup already answers the order question. An
+    # optional policy search must not append an unrelated document refusal.
+    tracking_only = (order is not None and state.get("intent") == "delivery"
+                     and not ticket and not clarification)
+    policy = policy_answer(
+        request, settings, [] if tracking_only else list(retrieved.values()), context, deadline,
+        action="return" if draft else "handoff" if ticket else None,
+    )
     if policy["answer"]:
         paragraphs.append(policy["answer"])
     if clarification:
@@ -377,16 +392,37 @@ def clarification_question(fields: list, intent=None) -> str:
     return "Could you describe the issue you need help with?"
 
 
-def policy_answer(request, settings, results, context, deadline):
+def relevant_policy_hits(question, results):
+    """Require topic support in one passage, excluding brand and boilerplate words."""
+    generic = {
+        "harbor", "electronic", "store", "policy", "policie", "your", "s", "about",
+        "please", "tell", "me", "you", "can", "my", "a", "there", "any", "hi",
+        "explain", "could", "long", "take", "it", "standard", "normal", "usual",
+    }
+    topics = set(tokenize(question)) - generic
+    if not topics:
+        return []
+    return [hit for hit in results if topics.issubset(
+        tokenize(hit.chunk.title + " " + hit.chunk.text)
+    )]
+
+
+def policy_answer(request, settings, results, context, deadline, *, action=None):
     from atlas.generation.citations import validate_citations
     from atlas.generation.extractive import ExtractiveAnswerGenerator
-    from atlas.generation.gemini import GeminiAnswerGenerator
+    from atlas.generation.grok import GrokAnswerGenerator
 
     state = (context or {}).get("state", {})
     question = request.query if state.get("intent") == "policy" else state.get(
         "issue", request.query,
     )
-    method = "gemini" if request.mode == "agent" else "extractive"
+    method = "grok" if request.mode == "agent" else "extractive"
+    if method == "extractive" and state.get("intent") == "policy":
+        results = relevant_policy_hits(question, results)
+        if not results:
+            from atlas.generation.grounded import insufficient_evidence
+
+            return {**insufficient_evidence().model_dump(), "method": method}
     if not results:
         return {"state": "not_requested", "answer": "", "citations": [], "method": method}
     try:
@@ -398,7 +434,22 @@ def policy_answer(request, settings, results, context, deadline):
                 "generation_timeout_seconds": min(settings.generation_timeout_seconds, remaining),
                 "generation_max_output_tokens": min(settings.generation_max_output_tokens, 1536),
             })
-            generator = GeminiAnswerGenerator(bounded)
+            # Explain the verified action separately from the customer's message.
+            # A short follow-up may have no standalone policy question.
+            if action == "return":
+                question = ("What is the return window for delivered items, and what "
+                            "confirmation and review are required for a return request?")
+            elif action == "handoff":
+                if state.get("unsafe"):
+                    question = "What does policy require for a potentially unsafe product?"
+                elif state.get("intent") == "delivery":
+                    question = "When should an overdue shipment be escalated for review?"
+                elif state.get("intent") == "return":
+                    question = "When does a return outside the normal window need review?"
+                else:
+                    question = "When should support escalate a case to a specialist?"
+            generator = GrokAnswerGenerator(bounded)
+            generator.purpose = "policy_answer"
             generator.instructions += (
                 "\nWrite at most three short sentences about policy only. "
                 "Do not claim an order status, eligibility decision, ticket creation, or refund."
@@ -407,14 +458,33 @@ def policy_answer(request, settings, results, context, deadline):
             generator = ExtractiveAnswerGenerator()
             # The baseline extracts a policy sentence for the resolved task,
             # rather than judging a bare order-ID reply as a policy question.
+            topic = state.get("intent")
+            if action == "handoff" and state.get("unsafe"):
+                topic = "handoff"
             question = {
                 "return": "return requests delivered items defective products calendar days",
                 "delivery": "shipping delivery tracking estimated delivery date",
                 "handoff": ("unsafe product stop troubleshooting escalate specialist"
                             if state.get("unsafe") else
                             "escalate customer requests person evidence missing policy exception"),
-            }.get(state.get("intent"), question)
+            }.get(topic, question)
         answer = generator.generate(question, results)
+        # For a completed safety escalation, the product guide may directly
+        # answer the question even when the model abstains. Require the actual
+        # safety directive in this turn's guide, never a loosely related hit.
+        if (method == "grok" and action == "handoff" and state.get("unsafe")
+                and answer.state == "insufficient_evidence"):
+            guides = [hit for hit in results if hit.chunk.document_id == "harbor-troubleshooting"]
+            if guides:
+                excerpt = ExtractiveAnswerGenerator().generate(
+                    "unsafe product stop troubleshooting escalate specialist", guides,
+                )
+                if (excerpt.state == "answered"
+                        and excerpt.answer.startswith("Stop troubleshooting")
+                        and "escalate to a specialist" in excerpt.answer
+                        and excerpt.answer in guides[0].chunk.text):
+                    method = "extractive"
+                    answer = excerpt
         validation = validate_citations(answer, [r.chunk for r in results], ["support"])
         if not validation.valid:
             raise GenerationError("Policy answer citations could not be verified.")

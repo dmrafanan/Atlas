@@ -3,7 +3,7 @@
 **Portfolio release:** [case study](portfolio/CASE-STUDY.md) · [release guide](portfolio/README.md) · [project-card copy](portfolio/PORTFOLIO-COPY.md).
 
 The main `/` route now opens the Harbor Electronics storefront: product browsing,
-a shopping bag, simulated checkout, source-based/optional Gemini chat, and a staff
+a shopping bag, simulated checkout, source-based/optional Grok chat, and a staff
 inbox at `/inbox`. Setup and boundaries are documented in
 [the storefront guide](apps/web/HARBOR-STOREFRONT.md). The portfolio replay remains
 at `/portfolio`, and the existing connected staff workspace is at `/support`, with the original local benchmark lab at `/support/lab`. Live benchmark reports include
@@ -16,7 +16,7 @@ The original enterprise knowledge assistant remains available at `/knowledge`.
 
 Start the backend and web app using the quick-start commands below, then open
 `http://localhost:3000/support/lab`. Select a scenario in **Support agent** and run it. A
-configured Gemini provider dynamically selects each next tool; **Offline workflow**
+configured Grok provider dynamically selects each next tool; **Offline workflow**
 is an explicitly labeled deterministic baseline. Saved conversations ask for
 missing details and continue the same case after a reply. Responses combine
 verified tool results with concise, cited policy answers and exact retrieved
@@ -54,7 +54,7 @@ The support workspace is deliberately local-only. Its customer picker supplies
 demo context, not authentication; shared deployment needs authenticated staff
 identity and server-enforced tenant/customer permissions. No emails, carrier
 requests, refunds, or real commerce operations are performed. When using the
-Gemini agent, the current synthetic customer request, bounded recent case messages,
+Grok agent, the current synthetic customer request, bounded recent case messages,
 case state, and tool results are sent to the configured provider. Current policy
 passages also support a separate cited answer call. Historical dataset cases are
 not sent to the model.
@@ -170,8 +170,8 @@ assets. Import and source-file endpoints work only in development with local-fil
 retrieval, through a loopback connection and a localhost/loopback host. Browser
 origins must also be allowed local origins. They are disabled in production and
 PostgreSQL mode. These guards are for the local prototype; authoritative login
-and group membership are still required for shared/private deployment. If Gemini
-or OpenAI generation is enabled, asking a question sends the question and selected
+and group membership are still required for shared/private deployment. If Grok
+generation is enabled, asking a question sends the question and selected
 document excerpts to that configured provider.
 
 Folder ingestion also accepts ordinary PDFs, including `.PDF` filenames:
@@ -224,7 +224,7 @@ persists them with a model-and-pooling identifier and requires `make index` afte
 switching models.
 
 The offline `extractive` generator uses a conservative lexical evidence gate and
-can decline paraphrases that semantic retrieval finds. The `openai` generator
+can decline paraphrases that semantic retrieval finds. The `grok` generator
 instead evaluates the retrieved evidence and synthesizes an answer, including
 across multiple documents. It does not apply the extractive lexical gate.
 Use CLI `search` or `POST /v1/search` to inspect retrieval independently of generation.
@@ -343,53 +343,6 @@ Security regressions cover query-based ACL bypass attempts, injected document
 instructions, fabricated or unauthorized citations, oversized requests, and
 unknown-answer abstention.
 
-## Gemini for free-tier demos
-
-Atlas supports `gemini` as well as `openai` and the offline `extractive` provider.
-Both external providers use the same bounded-context, prompt-injection filtering,
-structured-answer parsing, exact-quote checks, citation numbering, and service ACL
-validation. Retrieval does not change when switching generators.
-
-Install the Gemini HTTP dependency (already included by the `llm` and `rag`
-extras), and configure the **backend** `.env`:
-
-```bash
-python -m pip install -e ".[gemini]"
-```
-
-```dotenv
-ATLAS_GENERATION_PROVIDER=gemini
-ATLAS_GENERATION_MODEL=gemini-3.5-flash-lite
-GEMINI_API_KEY=your-server-side-gemini-key
-```
-
-Restart the backend after changing `.env`. `GET /health` reports the active
-provider. Never put this key in a `NEXT_PUBLIC_` variable. Existing OpenAI
-credentials can stay in `.env` for an explicit later switch; Gemini failures
-never trigger a request to OpenAI or another provider.
-
-Google lists free input/output tokens for Gemini 3.5 Flash-Lite on eligible Free Tier
-projects. **Verify that the key belongs to a Free Tier project in AI Studio.**
-Choosing a free-tier-capable model does not enforce free billing if its project
-is on a paid tier. Atlas never activates billing, changes Google account tiers,
-or automatically upgrades when quotas run out. Rate/token limits return a clear
-HTTP 503 response; retry later. Both browser clients share the project's quotas.
-
-Gemini requests use the native `generateContent` endpoint with a server-side
-`x-goog-api-key` header, JSON-schema output, and `store: false`. The HTTP client
-has a configured timeout, no automatic retries, and does not follow redirects.
-Known credential/access errors and unavailable models return 503; timeouts return
-504; invalid, blocked, incomplete, or ungrounded outputs return 502. Provider error
-bodies and credentials are never returned to the browser.
-
-Free-tier content may be used to improve Google's products. Use the fictional
-corpus for a portfolio demo. No live request involving actual document excerpts
-is required by the test suite; tests simulate the native HTTP responses.
-
-Official references: [Gemini API](https://ai.google.dev/api/generate-content),
-[pricing](https://ai.google.dev/gemini-api/docs/pricing), and
-[billing tiers](https://ai.google.dev/gemini-api/docs/billing).
-
 ## LLM answer generation
 
 The pipeline is question -> existing ACL-filtered hybrid retrieval -> LLM
@@ -397,7 +350,19 @@ synthesis -> exact-quote and citation validation -> answer and page-level source
 The search API and both local/PostgreSQL retrieval modes keep their existing
 behavior. No document re-ingestion or embedding change is needed.
 
-Install the optional SDK and configure the **backend** `.env` (or export these
+Grok is the only remote LLM. To configure both local servers, run
+`python3 scripts/configure_grok.py` from the project root and enter your xAI key
+at the hidden prompt. Restart both servers. This writes the ignored backend
+`.env` and Worker `apps/web/.dev.vars`. The command makes no network requests.
+
+For hosted use, set the server secret `XAI_API_KEY` independently on the Worker
+and Python API. Set `XAI_MODEL=grok-4.3` on the Worker and the generation settings
+below on Python. Never pass the key through client code. The storefront uses
+local source search without a key. Staff triage and reviews may send case messages
+to xAI. The support and employee planners send bounded context and tool results.
+The recorded portfolio results predate the migration and retain their original attribution.
+
+Install the optional HTTP dependency and configure the **backend** `.env` (or export these
 variables in the shell running the API):
 
 ```bash
@@ -405,9 +370,9 @@ python -m pip install -e ".[llm]"
 ```
 
 ```dotenv
-ATLAS_GENERATION_PROVIDER=openai
-ATLAS_GENERATION_MODEL=gpt-5.6-sol
-OPENAI_API_KEY=your-server-side-api-key
+ATLAS_GENERATION_PROVIDER=grok
+ATLAS_GENERATION_MODEL=grok-4.3
+XAI_API_KEY=your-server-side-api-key
 ATLAS_GENERATION_TIMEOUT_SECONDS=45
 ATLAS_GENERATION_MAX_OUTPUT_TOKENS=4096
 ATLAS_GENERATION_MAX_CONTEXT_CHARS=24000
@@ -418,7 +383,7 @@ Use a model your API account can access that supports the Responses API and
 Structured Outputs. Restart the API after changing configuration. `make ask` and
 `POST /v1/answer` use the selected generator; `/health` reports its provider.
 Keep the key in the server environment; never use a `NEXT_PUBLIC_` variable for it.
-The question and selected, accessible document excerpts are sent to OpenAI when
+The question and selected, accessible document excerpts are sent to xAI when
 LLM mode is enabled. Requests set `store=False` and provide no tools.
 
 Answers are synthesized in plain language with markers such as `[1]` matching
@@ -439,13 +404,13 @@ chunks are excluded before generation.
 Missing credentials/dependencies, denied model access, quota/rate limits, and
 connection failures return HTTP 503; timeouts return 504; malformed, incomplete,
 or ungrounded output returns 502. Provider error bodies and credentials are not
-returned to clients. Automatic SDK retries are disabled. The browser allows 65
+returned to clients. Automatic retries are disabled. The browser allows 65
 seconds (the configured server timeout is limited to 60) and displays failures
 without silently replacing them with demo answers. With no configured API URL,
 explicit browser demo mode still works offline.
 
 `ATLAS_GENERATION_PROVIDER=extractive` remains the default so existing offline
-runs need no key. Select `openai` or `gemini` explicitly to enable synthesis. The unit suite
+runs need no key. Select `grok` explicitly to enable synthesis. The unit suite
 uses hashing/extractive defaults and mocks provider HTTP transports, so tests
 require no network or API spend:
 
@@ -456,7 +421,7 @@ npm run test:answers
 ```
 
 Implementation follows the official
-[Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs).
+[Structured Outputs guide](https://docs.x.ai/developers/model-capabilities/text/structured-outputs).
 
 See:
 
@@ -474,7 +439,7 @@ documents, personal data, or credentials to the public repository.
 ## Employee AI agent
 
 At `/knowledge`, select **Employee agent** for signed-in employee tools, cited
-policy answers and confirmation-gated leave requests. The bounded Gemini/OpenAI
+policy answers and confirmation-gated leave requests. The bounded Grok
 planner reuses the existing knowledge gateway and hybrid retriever. An explicitly
 selected offline workflow is available for comparison. Employee records,
 entitlements, chats, traces and leave requests persist in private SQL storage.

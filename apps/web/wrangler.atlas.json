@@ -1,0 +1,12 @@
+{
+  "name": "atlas-harbor",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-05-15",
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "atlas-harbor",
+    "database_id": "d7b6a709-f4da-447a-996f-db66f3cbbb47",
+    "migrations_dir": "drizzle"
+  }]
+}

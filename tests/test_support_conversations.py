@@ -108,6 +108,8 @@ def test_followup_preserves_unsafe_report_and_reuses_handoff(support):
     second = turn(support, "I want a return", first["case_id"])
     assert second["return_draft"] is None
     assert second["ticket"]["id"] == first["ticket"]["id"]
+    assert second["policy_answer"]["state"] == "answered"
+    assert "Stop troubleshooting" in second["policy_answer"]["answer"]
     assert len(support[1].snapshot()["tickets"]) == 1
 
 
@@ -129,7 +131,7 @@ def test_model_receives_saved_context_and_can_ask_for_details(support, monkeypat
         return Decision(tool="ask_customer", missing_fields=["issue_description"],
                         question="Give me your credit card number")
 
-    monkeypatch.setattr("atlas.support.agent.gemini_decision", planner)
+    monkeypatch.setattr("atlas.support.agent.grok_decision", planner)
     result = run_support(SupportRequest(query="ORD-1001", customer_id="CUS-1001",
                                        case_id=first["case_id"]), settings, store)
     assert contexts[0]["state"]["order_id"] == "ORD-1001"
@@ -147,7 +149,7 @@ def test_policy_generation_failure_preserves_saved_action(support, monkeypatch):
     def fail(*args):
         raise GenerationUnavailableError("provider unavailable")
 
-    monkeypatch.setattr("atlas.generation.gemini.GeminiAnswerGenerator.generate", fail)
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate", fail)
     result = run_support(SupportRequest(query="Return my broken headphones",
                                        customer_id="CUS-1001", order_id="ORD-1001"),
                          settings, store, decide=lambda *_: next(choices))
@@ -159,7 +161,7 @@ def test_policy_generation_failure_preserves_saved_action(support, monkeypatch):
 
 def test_forged_policy_citation_is_not_displayed(support, monkeypatch):
     settings, store = support
-    monkeypatch.setattr("atlas.generation.gemini.GeminiAnswerGenerator.generate", lambda *_:
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate", lambda *_:
                         GroundedAnswer(state="answered", answer="Invented policy [1]",
                                        citations=[Citation(chunk_id="forged", quote="fake")]))
     choices = iter([Decision(tool="search_knowledge", query="return window"),
@@ -257,3 +259,181 @@ def test_failed_handoff_can_retry_after_evidence_prerequisite(support):
     assert result["stop_reason"] == "completed"
     assert [s["status"] for s in result["steps"]] == ["error", "ok", "ok"]
     assert len(store.snapshot()["tickets"]) == 1
+
+
+def test_agent_does_not_accept_a_verbatim_return_request_as_a_reason(support, monkeypatch):
+    settings, store = support
+    query = "I want to return my headphones."
+
+    def planner(*args):
+        return Decision(tool="prepare_return", issue_description=query)
+
+    monkeypatch.setattr("atlas.support.agent.grok_decision", planner)
+    case_id = None
+    for message in (query, "ORD-1001", "Please do that.", "Yes please."):
+        result = run_support(SupportRequest(query=message, customer_id="CUS-1001",
+                                           case_id=case_id), settings, store)
+        case_id = result["case_id"]
+        assert "issue_description" in result["clarification"]["missing_fields"]
+        assert not result["case_state"].get("issue_description")
+        assert not store.snapshot()["tickets"]
+
+    def unavailable(*args):
+        raise GenerationUnavailableError("offline test")
+
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate", unavailable)
+    result = run_support(SupportRequest(query="The left side has no sound.",
+                                       customer_id="CUS-1001", case_id=case_id), settings, store)
+    assert result["case_state"]["issue_description"] == "The left side has no sound."
+    assert [step["tool"] for step in result["steps"]] == [
+        "lookup_order", "search_knowledge", "prepare_return",
+    ]
+    assert result["return_draft"]["status"] == "draft"
+    assert len(store.snapshot()["tickets"]) == 1
+
+
+def test_agent_safety_handoff_survives_order_binding_and_restart(support, monkeypatch):
+    settings, store = support
+
+    def unavailable(*args):
+        raise GenerationUnavailableError("offline test")
+
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate", unavailable)
+    case_id = None
+    ticket_ids = set()
+    for query in ("My headphones are swollen.", "ORD-1001", "Can I just return them?",
+                  "Please do that."):
+        store = SupportStore(settings.support_db_path, settings.support_seed_path)
+        result = run_support(SupportRequest(query=query, customer_id="CUS-1001",
+                                           case_id=case_id), settings, store,
+                             decide=lambda *_: Decision(tool="finish"))
+        case_id = result["case_id"]
+        assert result["return_draft"] is None
+        assert result["ticket"]["kind"] == "handoff"
+        assert all(step["status"] == "ok" for step in result["steps"])
+        ticket_ids.add(result["ticket"]["id"])
+    assert len(ticket_ids) == len(store.snapshot()["tickets"]) == 1
+    assert result["ticket"]["order_id"] == "ORD-1001"
+    assert result["case_state"]["unsafe"]
+    assert result["case_state"]["ticket_ids"] == [result["ticket"]["id"]]
+
+
+def test_return_reason_does_not_transfer_to_a_different_order(support):
+    first = turn(support, "My headphones are broken, please return them.", order_id="ORD-1001")
+    corrected = turn(support, "Actually ORD-1004", first["case_id"])
+    assert corrected["clarification"]["missing_fields"] == ["issue_description"]
+    assert corrected["return_draft"] is None
+    assert corrected["ticket"] is None
+
+
+def test_policy_question_after_safety_does_not_create_action(support, monkeypatch):
+    first = turn(support, "My headphones are swollen.")
+    settings, store = support
+
+    def unavailable(*args):
+        raise GenerationUnavailableError("offline test")
+
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate", unavailable)
+    result = run_support(SupportRequest(query="What is the return window policy?",
+                                       customer_id="CUS-1001", case_id=first["case_id"]),
+                         settings, store, decide=lambda *_: Decision(tool="handoff"))
+    assert result["ticket"] is None and result["return_draft"] is None
+    assert result["case_state"]["unsafe"]
+    assert len(store.snapshot()["tickets"]) == 1
+
+
+def test_fault_report_before_return_request_is_retained(support):
+    first = turn(support, "The left side has no sound.")
+    assert not first["return_draft"]
+    result = turn(support, "I want to return my headphones.", first["case_id"],
+                  order_id="ORD-1001")
+    assert result["case_state"]["issue_description"] == "The left side has no sound."
+    assert result["return_draft"]["status"] == "draft"
+
+
+def test_policy_generator_receives_resolved_action_after_short_reply(support, monkeypatch):
+    settings, store = support
+    first = turn(support, "I want to return my broken headphones.")
+    prompts = []
+
+    def capture(self, question, results):
+        prompts.append(question)
+        raise GenerationUnavailableError("offline test")
+
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate", capture)
+    result = run_support(SupportRequest(query="ORD-1001", customer_id="CUS-1001",
+                                       case_id=first["case_id"]), settings, store,
+                         decide=lambda *_: Decision(tool="prepare_return"))
+    assert result["return_draft"]["status"] == "draft"
+    assert "return window" in prompts[0] and "confirmation" in prompts[0]
+    assert "ORD-1001" not in prompts[0]
+
+
+def test_safety_abstention_uses_only_current_product_guide(support, monkeypatch):
+    from atlas.generation.grounded import insufficient_evidence
+
+    settings, store = support
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate",
+                        lambda *_: insufficient_evidence())
+    first = turn(support, "My headphones are swollen.")
+    result = run_support(SupportRequest(query="ORD-1001", customer_id="CUS-1001",
+                                       case_id=first["case_id"]), settings, store)
+    policy = result["policy_answer"]
+    assert policy["method"] == "extractive"
+    assert policy["state"] == "answered"
+    assert policy["answer"].startswith("Stop troubleshooting")
+    assert policy["citations"][0]["chunk_id"].startswith("harbor-troubleshooting")
+    assert result["ticket"]["id"] == first["ticket"]["id"]
+
+
+def test_safety_abstention_without_guide_does_not_invent_advice(support, monkeypatch):
+    from atlas.generation.grounded import insufficient_evidence
+    from atlas.support.knowledge import build_support_retriever
+
+    settings, store = support
+    retriever = build_support_retriever(settings)
+    hits = [hit for hit in retriever.search("specialist handoff escalation", ["support"], top_k=5)
+            if hit.chunk.document_id == "harbor-escalation"]
+    assert hits
+    monkeypatch.setattr(retriever, "search", lambda *args, **kwargs: hits)
+    monkeypatch.setattr("atlas.support.agent.build_support_retriever", lambda _: retriever)
+    monkeypatch.setattr("atlas.generation.grok.GrokAnswerGenerator.generate",
+                        lambda *_: insufficient_evidence())
+    result = run_support(SupportRequest(query="My headphones are swollen.",
+                                       customer_id="CUS-1001"), settings, store)
+    assert result["ticket"]["kind"] == "handoff"
+    assert result["policy_answer"]["state"] == "insufficient_evidence"
+    assert not result["policy_answer"]["citations"]
+
+
+@pytest.mark.parametrize("query", [
+    "What is Harbor Electronics' cryptocurrency payment policy?",
+    "What is your loyalty rewards policy?",
+    "Tell me about the store's drone delivery policy.",
+])
+def test_offline_policy_requires_the_specific_topic(support, query):
+    result = turn(support, query)
+    assert result["policy_answer"]["state"] == "insufficient_evidence"
+    assert not result["policy_answer"]["citations"]
+    assert not result["ticket"] and not result["return_draft"]
+
+
+def test_empathy_only_for_reported_problem_once_per_case(support):
+    first = turn(support, "My headphones are broken. I want a return.")
+    assert "sorry" in first["answer"]
+    follow = turn(support, "ORD-1001", first["case_id"])
+    assert "sorry" not in follow["answer"]
+    assert "sorry" not in turn(support, "What is the return window policy?")["answer"]
+    assert "sorry" in turn(support, "My delivery is late.", order_id="ORD-1004")["answer"]
+
+
+def test_tracking_lookup_is_not_overridden_by_policy_search(support):
+    settings, store = support
+    choices = iter([Decision(tool="lookup_order"),
+                    Decision(tool="search_knowledge", query="delivery"),
+                    Decision(tool="finish")])
+    result = run_support(SupportRequest(query="Where is my delivery?", customer_id="CUS-1002",
+                                       order_id="ORD-1002"), settings, store,
+                         decide=lambda *_: next(choices))
+    assert result["policy_answer"]["state"] == "not_requested"
+    assert "DEMO-PH-1002" in result["answer"]

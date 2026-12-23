@@ -63,9 +63,17 @@ def load_evaluation_summary(
 ) -> EvaluationSummaryResponse:
     cases = load_evaluation_cases(dataset_path)
     runs = []
+    # The conversation dashboard shares this directory with retrieval runs.
+    # Keep validation strict for every other artifact, including unknown files.
+    dashboard_files = {
+        "dashboard.json", "judgments.json", "workflow.json", "dialogue.json",
+        "grok-support.json", "grok-dialogue.json",
+    }
     for result_path in sorted(results_path.glob("*.json")):
+        if result_path.name in dashboard_files:
+            continue
         payload = json.loads(result_path.read_text(encoding="utf-8"))
-        metrics = payload.get("metrics")
+        metrics = payload.get("metrics") if isinstance(payload, dict) else None
         if not isinstance(metrics, dict):
             raise ValueError(f"Evaluation result has no metrics object: {result_path}")
 

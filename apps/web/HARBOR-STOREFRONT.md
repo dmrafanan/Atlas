@@ -31,14 +31,17 @@ connected staff workspace is at `/support`, the local benchmark lab at `/support
 
 ## Assistant modes and limitations
 
-Without a `GEMINI_API_KEY` Worker secret, the assistant returns exact, relevant
+Without a `XAI_API_KEY` Worker secret, the assistant returns exact, relevant
 catalogue/policy passages. This is a deterministic search baseline, **not a live
 LLM or the original Python MiniLM/BM25 retrieval pipeline**. It can handle product
 names, catalogue features, short product follow-ups, store policy keywords, and
 simple budget requests. It is not a general conversational model.
 
-Optionally configure the server-only `GEMINI_API_KEY` and `GEMINI_MODEL` (default
-`gemini-3.5-flash-lite`). A bounded call rewrites retrieved public evidence into
+Optionally configure the server-only `XAI_API_KEY` and `XAI_MODEL` (default
+`grok-4.3`). Both demo and live Ask Harbor pass up to four recent shopper/assistant
+turns and a public index to Grok. It rewrites the question and selects allowlisted
+IDs. The server retrieves those records and counts by product type for
+catalogue questions. A second call uses that evidence to produce
 structured answer segments. Returned source IDs and verbatim quotes are validated.
 Invalid/failed model output returns the source-search answer; there is no alternate
 paid provider or automatic model retry. Quote membership does not prove that every

@@ -17,7 +17,7 @@ export function staffDb() {
         async first() { return statement.get(...args) || null; },
         async all() { return { results: statement.all(...args) }; },
         async run() { return run(); },
-        _run: run,
+        _run: () => /^\s*SELECT\b/i.test(sql) ? { results: statement.all(...args), meta: { changes: 0 } } : run(),
       };
     },
     async batch(statements) {

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, LockKeyhole, Mail, ShieldCheck, Waves } from "lucide-react";
 import { staffAuthRequest, staffRequest, type StaffStatus } from "./client";
@@ -23,7 +24,7 @@ export function StaffAccess({ accepting = false, mode = "login" }: { accepting?:
         value = valid ? incoming : "";
         try { if (valid) sessionStorage.setItem(storageKey, value); else sessionStorage.removeItem(storageKey); } catch { /* This tab can still use the link. */ }
       } else { try { value = sessionStorage.getItem(storageKey) || ""; } catch { /* Storage may be disabled. */ } }
-      if (accepting) setToken(value); else setRecoveryToken(value);
+      queueMicrotask(() => { if (active) { if (accepting) setToken(value); else setRecoveryToken(value); } });
       // Scrub tokens from the address bar, including unsupported implicit tokens.
       if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
     }
@@ -53,7 +54,7 @@ export function StaffAccess({ accepting = false, mode = "login" }: { accepting?:
   const description = accepting ? "Confirm your invited email and choose a password to join the Harbor support team. Already have an account? Use your current password." : mode === "recover" ? "Enter your work email and we’ll send a link to reset your password." : mode === "reset" ? "Choose a new password. Your other signed-in sessions will be closed." : "Sign in with your work email and password. Agent accounts are available by invitation only.";
   const missingLink = accepting && !token || mode === "reset" && !recoveryToken;
   const showForm = status && (!status.member || accepting || mode !== "login") && !missingLink;
-  return <main className="hb-store hs-access"><a className="hb-brand" href="/"><Waves /><span>harbor.</span></a><section className="hs-access-card">
+  return <main className="hb-store hs-access"><Link prefetch={false} className="hb-brand" href="/"><Waves /><span>harbor.</span></Link><section className="hs-access-card">
     <span className="hs-symbol"><LockKeyhole size={26} /></span><span className="hb-eyebrow">THE SUPPORT WORKSPACE</span><h1>{title}</h1><p>{description}</p>
     {error && <div className="hs-error" role="alert">{error}{!status && <button onClick={() => window.location.reload()}>Retry</button>}</div>}
     {message && <div className="hs-verified" role="status"><CheckCircle2 size={17} />{message}</div>}
@@ -76,5 +77,5 @@ export function StaffAccess({ accepting = false, mode = "login" }: { accepting?:
     </>}
     {!accepting && mode === "login" && !status?.member && <DemoLogins />}
     <div className="hs-access-footer"><ShieldCheck size={15} /><span>Only invited agents can access customer conversations.</span></div>
-  </section><a className="hs-secondary" href="/">Back to the store</a></main>;
+  </section><Link prefetch={false} className="hs-secondary" href="/">Back to the store</Link></main>;
 }

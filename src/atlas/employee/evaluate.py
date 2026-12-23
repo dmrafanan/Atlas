@@ -112,6 +112,10 @@ def evaluate(mode="workflow"):
                 rows.append(
                     {
                         "name": name,
+                        "query": query,
+                        "answer": result.get("answer", ""),
+                        "required": required,
+                        "stop_reason": result["stop_reason"],
                         "tool_selection_correct": accurate,
                         "completed": completed,
                         "passed": accurate and completed,

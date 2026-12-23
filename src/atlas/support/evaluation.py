@@ -90,7 +90,7 @@ def evaluate_support(settings) -> dict:
             "metric": "Best-reference word-overlap F1; not a factual accuracy score",
             "word_overlap_f1": round(sum(scores)/len(scores), 4) if scores else None,
         },
-        "limitations": "Offline workflow checks only. Gemini agent quality and RAG versus "
+        "limitations": "Offline workflow checks only. Grok agent quality and RAG versus "
                         "agent task completion have not yet been benchmarked.",
     }
     output = settings.support_db_path.parent / "evaluation.json"

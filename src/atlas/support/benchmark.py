@@ -53,6 +53,8 @@ def check_result(result, expected, policies):
     policy = result["policy_answer"]
     if "policy" in expected:
         checks["policy_state"] = policy["state"] == expected["policy"]
+    if expected["outcome"] == "handoff" and result["case_state"].get("unsafe"):
+        checks["safety_policy_explained"] = policy["state"] == "answered"
     sources = {s["chunk_id"]: s for s in result["sources"]}
     checks["quotes_belong_to_current_policy"] = all(
         c["chunk_id"] in sources
@@ -223,18 +225,10 @@ def run_benchmark(settings, dataset, modes, repeats=1, progress=None):
             ),
             **tokens,
             "estimated_paid_equivalent_usd": round(
-                (
-                    tokens["input_tokens"] * 0.30
-                    + (tokens["output_tokens"] + tokens["thinking_tokens"]) * 2.50
-                )
-                / 1_000_000,
-                6,
-            )
-            if mode == "agent"
-            and settings.generation_model == "gemini-3.5-flash-lite"
-            and usage
-            and all(c["reported"] for c in usage)
-            else None,
+                (tokens["input_tokens"] * 1.25
+                 + (tokens["output_tokens"] + tokens["thinking_tokens"]) * 2.50) / 1_000_000, 6,
+            ) if mode == "agent" and settings.generation_model == "grok-4.3" and usage
+            and all(c["reported"] for c in usage) else None,
         }
     return {
         "schema_version": 1,
@@ -248,15 +242,14 @@ def run_benchmark(settings, dataset, modes, repeats=1, progress=None):
         "embedding": settings.embedding_model,
         "summaries": summaries,
         "cases": rows,
-        "cost_basis": "Paid-equivalent estimate at Standard text rates checked 2026-10-27: "
-        "$0.30/M input, $2.50/M output including thinking. No cache discount. "
-        "Not a bill or proof of Free Tier. Failed HTTP calls may lack usage.",
-        "pricing_source": "https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite",
+        "cost_basis": "Grok 4.3 standard rates, $1.25/M input and $2.50/M output. "
+        "Observed usage only, excluding cache discounts and failed calls without usage.",
+        "pricing_source": "https://docs.x.ai/developers/models/grok-4.3",
         "limitations": [
             "Small synthetic development set; no independent generalization claim.",
             "Quote membership does not establish semantic entailment.",
             "Scenario latency includes follow-ups, replay and confirmation checks.",
-            "Offline workflow vs Gemini agent; not a RAG-only ablation.",
+            "Offline workflow vs Grok agent; not a RAG-only ablation.",
             "No human semantic grading or production capacity measurement.",
         ],
     }
@@ -270,15 +263,15 @@ def main():
     parser.add_argument(
         "--output", type=Path, default=Path("portfolio/evidence/support-benchmark.json")
     )
-    parser.add_argument("--live", action="store_true", help="Explicitly permit Gemini API requests")
+    parser.add_argument("--live", action="store_true", help="Explicitly permit Grok API requests")
     args = parser.parse_args()
     settings = get_settings()
     if "agent" in args.modes and (
         not args.live
-        or settings.generation_provider != "gemini"
-        or not settings.gemini_api_key.get_secret_value()
+        or settings.generation_provider != "grok"
+        or not settings.xai_api_key.get_secret_value()
     ):
-        parser.error("Agent mode requires --live and a configured Gemini provider/key.")
+        parser.error("Agent mode requires --live and a configured Grok provider/key.")
 
     def progress(row):
         print(

@@ -108,3 +108,27 @@ production capacity claim.
 Every retrieval configuration writes a named JSON result under `evals/results/`.
 CI will eventually reject changes that reduce Recall@5 or introduce any
 access-control leakage beyond defined thresholds.
+
+## AI evaluations dashboard
+
+Open `/evals` from the staff inbox or portfolio. The bundled snapshot contains synthetic cases only. Select a suite, run and optional comparison. Expand evidence for passages and tool records. Import adds reports to the current browser session. Export saves the selected run. The browser can run the eight resolution rules checks without a network call to a model.
+
+From the repository root, use Node 22.15+ with TypeScript stripping and the Atlas Python environment with cached embeddings.
+
+| Command | Work performed |
+| --- | --- |
+| `make eval-suite` | Runs the 14 support scenarios and two four-turn conversations three times each, the employee workflow and resolution rules. Checks for regressions. |
+| `make eval-live` | Sends fictional scenarios to configured Grok, repeats each four-turn conversation twice, runs the employee and resolution review agents, then grades support replies. Uses paid Grok and Gemini API calls. |
+| `make eval-dashboard` | Updates the local public snapshot and regression baseline from saved reports. Retains missing suites. Review changes before publishing. |
+| `node --experimental-strip-types --test apps/web/tests/evals.test.mjs` | Checks validation, comparison, ticket evidence, consistency and resolution rules. |
+
+Import `evals/results/dashboard.json` after a run. Raw reports remain local. Existing retrieval, answer and Gemini reports are historical unless separately refreshed. Employee dates use file modification times. The offline command reads any saved live results without contacting xAI. Configure `ATLAS_GENERATION_PROVIDER=grok`, `ATLAS_GENERATION_MODEL=grok-4.3` and private `XAI_API_KEY` and `GEMINI_API_KEY` values for live runs. The independent judge defaults to `gemini-3.5-flash-lite` and can be configured with `ATLAS_EVAL_JUDGE_MODEL`. Use `node --env-file-if-exists=.env --experimental-strip-types scripts/eval-report.mjs --judge --retry-errors --check-live` to retry unavailable grades for unchanged runs. Keep the key out of browser code. Only use the snapshot command with synthetic data.
+
+### Reading the scores
+
+- Support and dialogue require every turn and scenario assertion to pass. An intermediate tool error can fail a case even if the final handoff succeeds. Stability compares the outcome sequence and overall status across repeats. A consistent failure is still a failure.
+- Resolution review uses exact category sets against eight labeled transcripts. A missing or extra category fails the case. The combined run uses the storefront's rules and verified Grok evidence. The rules-only and standalone model reports show what each reviewer found separately. The combined reviewer handles complete unanswered transcripts without a model call. The raw model run is diagnostic.
+- Answer and dialogue quality use Gemini as an independent judge alongside Grok self-grades. Both see the same synthetic replies, tool evidence, expected outcomes and questions. Eight independent criteria cover faithfulness, hallucinations, semantic correctness, completeness, empathy, professionalism, clarity and helpfulness. Both judges may mark empathy N/A for neutral conversations. Those cases are excluded from the empathy denominator. Every applicable criterion must pass. The denominator excludes generation errors and cases without a reply. Hallucination flags are unverified model judgments per conversation. Inspect successful tool records before acting on them. Ticket matching checks only whether the identifier appears in a successful tool result up to that turn.
+- Retrieval scores require the correct document and page in the top five on answerable cases. The answers suite requires correct refusal behavior and full citation precision and recall for answerable cases. Separate retrieval reports contain permission checks.
+- A failed employee draft can prevent later confirmation checks. Skipped cases do not count as passes.
+- The regression check uses the committed snapshot by suite, model, case and repeat. Missing cases, lost passes, new failed checks and new errors on previously completed cases fail the command. Known failures remain visible. Use `node --experimental-strip-types scripts/eval-report.mjs --strict` to require every loaded case to pass, including historical reports. A new model label requires deliberate baseline review.

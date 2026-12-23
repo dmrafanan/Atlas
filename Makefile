@@ -88,3 +88,24 @@ employee-init:
 
 employee-eval:
 	$(PYTHON) -m atlas.employee.evaluate --mode workflow
+
+# Prefer the project's interpreter. A moved Xcode installation can leave a
+# dangling venv symlink even when the matching system Python is available.
+.PHONY: benchmark-grok
+benchmark-grok:
+	@set -e; py="$(PYTHON)"; \
+	if test -x .venv/bin/python; then py=.venv/bin/python; \
+	elif test -d .venv/lib/python3.9/site-packages && test -x /usr/bin/python3; then \
+		py=/usr/bin/python3; export PYTHONPATH="$$PWD/.venv/lib/python3.9/site-packages:$$PWD/src"; \
+	fi; \
+	"$$py" -c 'import socket; socket.getaddrinfo("api.x.ai", 443)' || { echo "Cannot resolve api.x.ai. Check network access."; exit 1; }; \
+	HF_HUB_OFFLINE=1 "$$py" -m atlas.support.benchmark --modes agent --live \
+		--output portfolio/evidence/grok-benchmark.json
+
+.PHONY: eval-suite eval-live eval-dashboard
+eval-suite:
+	sh scripts/run-evals.sh offline
+eval-live:
+	sh scripts/run-evals.sh live
+eval-dashboard:
+	node --experimental-strip-types scripts/eval-report.mjs --snapshot

@@ -29,6 +29,10 @@ interface ExecutionContext {
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (url.protocol === "http:" && url.hostname.endsWith(".workers.dev")) {
+      url.protocol = "https:";
+      return Response.redirect(url.href, 308);
+    }
     const demoResponse = await handleDemo(request, env.DB);
     if (demoResponse) return demoResponse;
 

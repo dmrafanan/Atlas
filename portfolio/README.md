@@ -19,9 +19,9 @@ Start with [the case study](CASE-STUDY.md) and [project-card / resume copy](PORT
 ```bash
 HF_HUB_OFFLINE=1 .venv/bin/python -m atlas.support.benchmark \
   --output portfolio/evidence/workflow-benchmark.json
-# Explicitly opt into Gemini calls only when needed:
+# Explicitly opt into Grok calls. Keep historical Gemini evidence separate.
 HF_HUB_OFFLINE=1 .venv/bin/python -m atlas.support.benchmark --modes agent --live \
-  --output portfolio/evidence/gemini-benchmark.json
+  --output portfolio/evidence/grok-benchmark.json
 .venv/bin/python scripts/export_portfolio_evidence.py
 .venv/bin/python -m pytest
 .venv/bin/python -m ruff check src tests scripts
@@ -35,7 +35,7 @@ npm --prefix apps/web test
 
 The first MiniLM run needs a model download; remove `HF_HUB_OFFLINE=1` until cached.
 Default benchmark mode is offline. Live calls use only synthetic inputs, a temporary
-database, and the configured Gemini model. No automatic provider fallback occurs.
+database, and the configured Grok model. No automatic provider fallback occurs.
 A benchmark exits nonzero when any assertion fails, while still saving the report.
 
 ## Publication status

@@ -27,7 +27,7 @@
 - [x] Generate structured grounded answers
 - [x] Add grounded refusal state
 - [ ] Add conflict detection
-- [x] Add credentialed OpenAI and native Gemini synthesis providers
+- [x] Add credentialed Grok synthesis
 - [ ] Trace retrieval, reranking, generation, and validation
 
 ## Milestone 4: enterprise controls
@@ -55,7 +55,7 @@
 
 - [x] Add scoped operational tools, return drafts, and specialist handoffs
 - [x] Persist multi-turn cases and idempotent completed-request replay
-- [x] Add cited Gemini policy answers and an explicit offline workflow
+- [x] Add cited Grok policy answers and an explicit offline workflow
 - [x] Add a versioned 14-scenario live/offline benchmark and retain failures
 - [x] Fix retrying a failed tool after satisfying its prerequisite
 - [x] Add a synthetic recorded portfolio preview and case study
@@ -88,7 +88,7 @@ lifecycle integration remains separate. See `support-operations.md` and
 
 ## Employee agent implementation
 
-The single-agent employee roadmap now has a bounded Gemini/OpenAI planner, four
+The single-agent employee roadmap now has a bounded Grok planner, four
 server-scoped employee tools, a separate leave confirmation endpoint, cited chat UI,
 durable SQL records/traces, replay/concurrency checks and isolated evaluations.
 See [employee agent setup and boundaries](employee-agent.md). Hosted authentication,

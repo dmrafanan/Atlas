@@ -27,6 +27,11 @@
   .hb-store .hi-action, .ops-pagination button, .ops-card button, .hb-feedback button,
   .employee-agent button, .employee-tabs button, .knowledge-history button, .knowledge-history summary { min-height: 44px; }
   .hb-store .hb-add { min-width: 44px; width: 44px; }
+  .hb-store .hb-announcement { font-size: 11px; line-height: 1.4; }
+  .hb-store .hb-demo-pill { font-size: 10px; }
+  .hb-store .hb-hero-copy > .hb-eyebrow { font-size: 10px; letter-spacing: .6px; }
+  .hb-store .hb-hero h1 { font-size: clamp(35px, 11vw, 54px); letter-spacing: -.055em; }
+  .hb-store .hb-hero-help, .hb-store .hb-shipping-progress { font-size: 12px; }
   .hb-store .hb-header { position: relative; height: auto; min-height: 76px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
   .hb-store .hb-nav-open { position: static; order: 3; width: 100%; flex-wrap: wrap; gap: 8px; padding: 8px 0 0; box-shadow: none; }
   .hb-store .hb-nav button { min-height: 44px; padding: 10px; font-size: 14px; }
@@ -35,7 +40,8 @@
   .hb-store .hb-sort { font-size: 12px; }
   .hb-store .hb-sort select { max-width: 180px; }
   .hb-store .hb-search-row { flex-wrap: wrap; gap: 10px; }
-  .hb-store .hb-search-row > label { flex: 1; min-width: 0; }
+  .hb-store .hb-search-row > label { flex: 1 1 240px; min-width: 0; }
+  .hb-store .hb-search-row > span { font-size: 12px; color: #536249; max-width: none; }
   .hb-store .hb-search-row input { width: 100%; min-height: 44px; }
   .hb-store .hb-product h3, .hb-store .hb-product-info p { font-size: 14px; }
   .hb-store .hb-product-info small { font-size: 11px; }
@@ -55,13 +61,56 @@
   .hb-store .hb-chat-form button { min-height: 44px; min-width: 44px; }
   .hb-store .hb-chat-bottom { flex-shrink: 0; flex-wrap: wrap; gap: 4px; }
   .hb-store .hb-chat-bottom button { min-height: 44px; font-size: 12px; }
-  .hb-store .hb-chat-launcher { bottom: calc(16px + env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); }
-  .hb-store .hb-side-panel { padding-bottom: env(safe-area-inset-bottom); }
+  .hb-store .hb-bag-button, .hb-store .hb-customer-tools button,
+  .hb-store .hb-chat-suggestions button, .hb-store .hb-chat-message summary { min-height: 44px; }
+  .hb-store .hb-chat-suggestions button, .hb-store .hb-chat-message summary,
+  .hb-store .hb-chat-intro p { font-size: 14px; color: #42593a; }
+  .hb-store .hb-chat-message > small, .hb-store .hb-chat > header small { font-size: 12px; }
+  .hb-store .hb-chat > header { padding: 6px 12px; }
+  .hb-store .hb-chat > header strong { font-size: 16px; }
+  .hb-store .hb-chat-bottom { font-size: 11px; color: #536249; padding-bottom: 4px; }
+  .hb-store .hb-chat-bottom span { flex: 1; }
+  .hb-store .hb-chat-form button, .hb-store .hb-quantity button { align-items: center; justify-content: center; }
+  .hb-store .hb-quantity button { width: 44px; height: 44px; }
+  .hb-store .hb-cart-items { padding: 0 16px; }
+  .hb-store .hb-cart-items article { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px 14px; }
+  .hb-store .hb-cart-items img { grid-row: span 2; width: 72px; }
+  .hb-store .hb-cart-items article > strong { grid-column: 2; }
+  .hb-store .hb-cart-items a, .hb-store .hb-cart-items article > strong, .hb-store .hb-checkout p,
+  .hb-store .hb-orders article > p, .hb-store .hb-detail-description, .hb-store .hb-detail dl > div,
+  .hb-store .hb-hero-copy > p, .hb-store .hb-button { font-size: 14px; }
+  .hb-store .hb-cart-items small, .hb-store .hb-checkout > small, .hb-store .hb-orders article > small,
+  .hb-store .hb-orders article > div > span { font-size: 12px; color: #516449; }
+  .hb-store .hb-orders article > div { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .hb-store .hb-chat-launcher { padding: 8px; bottom: calc(16px + env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); }
+  .hb-store .hb-side-panel {
+    top: var(--phone-top, 0px); bottom: auto;
+    height: var(--phone-height, 100dvh); max-height: var(--phone-height, 100dvh);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  html:has(.hb-chat, .hb-side-panel[open]) { overflow: hidden; }
+  .hb-store .hb-chat-launcher > :is(span:nth-child(2), svg) { display: none; }
+  .hb-store .hb-toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
 
   .hi-app .hi-header { height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
   .hi-app .hi-header strong, .hi-app .hi-action { font-size: 13px; }
-  .hi-app .hi-heading p { font-size: 14px; max-width: none; }
-  .hi-app .hi-heading .hb-eyebrow { font-size: 10px; }
+  .hi-app .hi-sidebar { padding: 8px 16px; }
+  .hi-app .hi-heading { padding: 12px 16px; align-items: center; }
+  .hi-app .hi-heading h1 { margin: 0; font-size: 23px; letter-spacing: -1px; }
+  .hi-app .hi-heading :is(.hb-eyebrow, p), .hi-app .ops-status:empty { display: none; }
+  .hi-app .hi-action, .hi-app .hi-thread-notice, .hi-app .hi-conversation p { color: #465e3d; }
+  .hi-app .hi-conversation > span { min-width: 0; width: 100%; overflow-wrap: anywhere; }
+  .hi-app .hi-list-heading > strong, .hi-app .hi-error { font-size: 14px; }
+  .hi-app .hi-has-selection { overflow: clip; }
+  .hi-app .hi-has-selection .hi-thread { min-height: 100dvh; }
+  .hi-app .hi-conversation .hi-mode { margin-right: 8px; color: #405738; }
+  .hi-app .hi-conversation .hi-mode-waiting { color: #765819; }
+  .hi-app .hi-back-to-list { position: sticky; top: 0; z-index: 2; }
+  .hi-app .hi-thread-header > div:last-child { justify-content: flex-start; }
+  .hi-app .hi-thread-header .hi-action { flex: auto; justify-content: center; }
+  .hi-app .hi-thread-header, .hi-app .hi-thread-log, .hi-app .ops-triage { padding: 12px; }
+  .hi-app .hi-thread-notice { padding: 10px 12px; }
+  .hi-app .hi-message > small { flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
   .hi-app .ops-inbox .hi-list { max-height: none; }
   .hi-app .ops-inbox:not(.hi-has-selection) .hi-thread,
   .hi-app .hi-has-selection .hi-list { display: none; }
@@ -77,7 +126,14 @@
   .hi-app .hi-message summary, .hi-app .hi-reply label { font-size: 12px; }
   .hi-app .hi-reply .hb-button { min-height: 44px; font-size: 14px; }
   .hi-app .ops-inbox .hi-thread-log { max-height: 55dvh; }
-  .hi-app .ops-filters > label { min-width: 0; flex-basis: 100%; }
+  .hi-app .ops-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .hi-app .ops-filters > label { min-width: 0; }
+  .hi-app .ops-filters > label:first-child { grid-column: 1 / -1; }
+  .hi-app .ops-filters .ops-check { padding: 0; min-height: 44px; }
+  .hi-app .ops-check input { width: 20px; height: 20px; accent-color: #31573d; }
+  .hi-app .ops-filters select { width: 100%; min-height: 44px; }
+  .hi-app .ops-details { grid-template-columns: minmax(0, 1fr); }
+  .ops-card { overflow-wrap: anywhere; }
   .ops-page header { flex-wrap: wrap; }
   .ops-page header nav { display: flex; flex-wrap: wrap; gap: 12px; }
   .ops-page header a, .demo-employee nav a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -85,6 +141,11 @@
   .ops-summary .ops-metric strong { font-size: 24px; }
 
   .app-shell .sidebar, .as-app .as-sidebar { top: 0; height: 100dvh; overflow-y: auto; padding-top: max(24px, env(safe-area-inset-top)); }
+  .app-shell .prompt-card strong, .app-shell .view-heading p { font-size: 14px; }
+  .app-shell .stats-strip small, .app-shell .metric-card span:not(.metric-icon),
+  .app-shell .metric-card small, .app-shell .composer-note { font-size: 12px; color: #53665c; }
+  .app-shell .metric-card > div { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .metric-card small { justify-self: start; }
   .app-shell .topbar-title { min-width: 0; }
   .app-shell .topbar h1 { font-size: 17px; }
   .app-shell .assistant-view { min-height: calc(100dvh - 66px); }
@@ -92,14 +153,18 @@
   .app-shell .composer textarea { font-size: 16px; }
   .app-shell .source-panel { top: 0; width: 100%; z-index: 50; padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .app-shell .message-text, .app-shell .source-excerpt { overflow-wrap: anywhere; }
-  .employee-tabs { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+  .app-shell .employee-tabs { gap: 8px; padding: 8px 14px; }
+  .app-shell .employee-tabs button { flex: 1; padding: 8px 4px; font-size: 14px; }
+  .app-shell .knowledge-history { gap: 8px; padding: 8px 14px; }
+  .app-shell .knowledge-history details { min-width: 0; }
+  .app-shell .knowledge-history details[open] { flex-basis: 100%; }
+  .app-shell .knowledge-history summary { padding: 6px; }
+  .app-shell .composer button { min-width: 44px; min-height: 44px; }
   .employee-agent { padding: 14px; min-width: 0; }
   .employee-agent header, .employee-agent article, .employee-agent form { padding: 14px; }
   .employee-agent fieldset { min-width: 0; padding: 12px; }
   .employee-agent .employee-approval dl { grid-template-columns: 1fr; }
   .employee-agent .employee-approval dd { margin-bottom: 8px; }
-  .knowledge-history { padding: 12px 14px; }
-  .knowledge-history details { min-width: 0; flex-basis: 100%; }
   .knowledge-chat-row > button { overflow-wrap: anywhere; }
   .demo-banner nav { gap: 8px 12px; }
   .demo-banner nav a, .demo-banner nav button { display: inline-flex; align-items: center; min-height: 44px; }
@@ -108,10 +173,18 @@
   .hs-team-header nav a, .hs-panel button { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
+@media (max-width: 480px) {
+  .hb-store .hb-category-tabs, .hb-store .hb-nav-open {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .hb-store .hb-sort select { min-height: 44px; }
+}
+
 @media (max-width: 380px) {
   .hb-store .hb-header { padding-left: 12px; padding-right: 12px; gap: 6px; }
   .hb-store .hb-header-actions { gap: 2px; }
   .hb-store .hb-brand { font-size: 25px; }
-  .hb-store .hb-hero h1 { font-size: 44px; }
   .ops-summary { grid-template-columns: 1fr; }
 }

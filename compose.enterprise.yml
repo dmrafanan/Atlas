@@ -13,9 +13,8 @@ services:
       ATLAS_EMPLOYEE_DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
       ATLAS_RETRIEVAL_MODE: ${ATLAS_RETRIEVAL_MODE:-local_hybrid}
       ATLAS_GENERATION_PROVIDER: ${ATLAS_GENERATION_PROVIDER:-extractive}
-      ATLAS_GENERATION_MODEL: ${ATLAS_GENERATION_MODEL:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ATLAS_GENERATION_MODEL: ${ATLAS_GENERATION_MODEL:-grok-4.3}
+      XAI_API_KEY: ${XAI_API_KEY:-}
       ATLAS_API_CORS_ORIGINS: '[]'
     volumes:
       - atlas_private:/var/lib/atlas

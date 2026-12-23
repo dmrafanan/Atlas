@@ -1,7 +1,7 @@
 "use client";
-import { SignOutButton } from "../SignOutButton";
+import { StaffGate } from "../StaffGate";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, Copy, Mail, ShieldCheck, UserPlus, Waves } from "lucide-react";
+import { Check, Copy, Mail, ShieldCheck, UserPlus } from "lucide-react";
 import { staffRequest, StaffRequestError, type StaffMember } from "../client";
 import "../../store/storefront.css";
 import "../staff.css";
@@ -11,6 +11,10 @@ type Team = { member: StaffMember; members: StaffMember[]; invites: Invitation[]
 type Created = { id: string; url: string; delivery: string; expiresAt: number };
 const inviteStatus = (invite: Invitation) => invite.accepted_at ? "Accepted" : invite.revoked_at ? "Cancelled" : invite.expires_at <= Date.now() ? "Expired" : "Pending";
 export function TeamApp() {
+  return <StaffGate>{member => member.role === "admin" ? <TeamContent/> :
+    <main className="demo-employee"><h1>Administrator access required</h1></main>}</StaffGate>;
+}
+function TeamContent() {
   const [team, setTeam] = useState<Team | null>(null), [error, setError] = useState("");
   const [email, setEmail] = useState(""), [role, setRole] = useState("agent"), [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Created | null>(null), [copied, setCopied] = useState(false);
@@ -19,7 +23,7 @@ export function TeamApp() {
     try { setTeam(await staffRequest<Team>(undefined, {}, "team")); }
     catch (e) { if (e instanceof StaffRequestError && e.status === 403) { setTeam(null); setCreated(null); } setError(e instanceof Error ? e.message : "The team could not be loaded."); }
   }, []);
-  useEffect(() => { void refresh(); const timer = setInterval(refresh, 15000); return () => clearInterval(timer); }, [refresh]);
+  useEffect(()=>{const start=setTimeout(refresh,0);const timer=setInterval(refresh,15000);return()=>{clearTimeout(start);clearInterval(timer);}}, [refresh]);
   async function invite(event: FormEvent) {
     event.preventDefault(); if (busy) return; setBusy(true); setError(""); setCreated(null); setCopied(false);
     try { setCreated(await staffRequest<Created>("invite", { email, role })); setEmail(""); await refresh(); }
@@ -32,7 +36,7 @@ export function TeamApp() {
     catch (e) { setError(e instanceof Error ? e.message : "Access could not be updated."); }
     finally { setBusy(false); }
   }
-  return <main className="hb-store hs-team"><header className="hs-team-header"><a className="hb-brand" href="/"><Waves /><span>harbor.</span></a><nav aria-label="Team navigation"><a href="/inbox"><ArrowLeft size={15} />Inbox</a><a href="/staff">My account</a>{!team?.development&&<SignOutButton />}</nav></header>
+  return <main className="hb-store hs-team">
     <div className="hs-team-content"><span className="hb-eyebrow">GOOD SUPPORT STARTS WITH GOOD PEOPLE.</span><h1>Your support team.</h1><p className="hs-intro">Invite the right people. Keep customer conversations in trusted hands.</p>
       {error && <div className="hs-error" role="alert">{error}<button onClick={() => { setError(""); void refresh(); }}>Retry</button>{!team && <a href="/staff">Agent sign-in</a>}</div>}
       {!team && !error && <p role="status">Checking administrator access…</p>}

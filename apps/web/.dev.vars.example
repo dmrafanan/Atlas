@@ -1,7 +1,7 @@
 # Optional local Worker configuration. Copy to .dev.vars (ignored).
 # Empty key = deterministic catalogue/policy assistant, no model calls.
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.5-flash-lite
+XAI_API_KEY=
+XAI_MODEL=grok-4.3
 # First administrator. Binds to their verified Supabase identity on first login.
 STAFF_ADMIN_EMAIL=
 # Legacy fallback for STAFF_ADMIN_EMAIL (optional).
@@ -25,3 +25,8 @@ STAFF_SESSION_SECRET=
 ATLAS_API_URL=
 # Match ATLAS_KNOWLEDGE_SECRET on the Python server (32+ random characters).
 ATLAS_KNOWLEDGE_SECRET=
+
+# Optional Atlas sandbox return execution. Use distinct secrets, each 32+ characters.
+N8N_RETURN_WEBHOOK_URL=
+N8N_RETURN_WEBHOOK_SECRET=
+ATLAS_N8N_SECRET=

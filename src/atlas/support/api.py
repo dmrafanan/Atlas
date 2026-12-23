@@ -60,9 +60,9 @@ def workspace():
             "test": sum(r["split"] == "test" for r in records),
             "status": "imported" if records else "not_imported",
         },
-        "agent_available": settings.generation_provider == "gemini" and bool(
-            settings.gemini_api_key.get_secret_value().strip()),
-        "agent_provider": "gemini" if settings.generation_provider == "gemini" else None,
+        "agent_available": settings.generation_provider == "grok" and bool(
+            settings.xai_api_key.get_secret_value().strip()),
+        "agent_provider": "grok" if settings.generation_provider == "grok" else None,
     }
 
 

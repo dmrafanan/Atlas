@@ -70,7 +70,7 @@ index` with the same provider/model/dimensions as the API. Restart the API after
 configuration changes. The hosted browser fallback remains lexical.
 
 The default answer generator remains deterministic/extractive. External
-Gemini and OpenAI adapters require credentials supplied through deployment secrets. Do not
+Grok requires credentials supplied through deployment secrets. Do not
 commit API keys to `.env`, source control, build output, or Sites runtime metadata.
 
 Before calling a private backend production-ready, add:

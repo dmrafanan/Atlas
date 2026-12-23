@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Headphones,
@@ -39,6 +40,7 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
   const scroll=useRef<HTMLDivElement>(null);
   const [mobileMenu,setMobileMenu]=useState(false);
   useEffect(()=>{
+    const hydrate = setTimeout(()=>{
     try {
       const saved=JSON.parse(localStorage.getItem("harbor-cart-v1")||"[]");
       if(Array.isArray(saved)) {
@@ -51,10 +53,21 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
       }
     } catch { /* A damaged saved cart is safely replaced. */ }
     setReady(true);
+    const c=new URLSearchParams(window.location.search).get("category");
+    if(c&&categories.includes(c))setCategory(c);
+    },0);
     shopRequest<ChatSnapshot>().then(setChat).catch(()=>{});
+    return ()=>clearTimeout(hydrate);
   },[]);
   useEffect(()=>{if(ready) localStorage.setItem("harbor-cart-v1",JSON.stringify(cart));},[cart,ready]);
-  useEffect(()=>{if(panel==="orders")void shopRequest<ChatSnapshot>().then(setChat).catch(e=>setError(e.message));},[panel]);
+  useEffect(()=>{
+    if(panel!=="orders") return;
+    let active = true;
+    const refresh = () => shopRequest<ChatSnapshot>().then(result => { if(active) setChat(result); }).catch(error => { if(active) setError(error.message); });
+    void refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => { active = false; clearInterval(timer); };
+  },[panel]);
   useEffect(()=>{if(!notice)return;const t=setTimeout(()=>setNotice(""),3000);return()=>clearTimeout(t);},[notice]);
   useEffect(()=>{
     if(!chatOpen)return;
@@ -68,8 +81,8 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
   let filtered=products.filter(p=>(category==="All products"||p.category===category)&&`${p.name} ${p.description} ${p.features.join(" ")}`.toLowerCase().includes(search.toLowerCase()));
   if(sort==="price-asc")filtered=[...filtered].sort((a,b)=>a.price-b.price);
   if(sort==="price-desc")filtered=[...filtered].sort((a,b)=>b.price-a.price);
-  const browse=(cat="All products")=>{setCategory(cat);setMobileMenu(false);if(productSlug){window.location.href=`/?category=${encodeURIComponent(cat)}#shop`;return;}document.getElementById("shop")?.scrollIntoView({behavior:"smooth"});};
-  useEffect(()=>{const c=new URLSearchParams(window.location.search).get("category");if(c&&categories.includes(c))setCategory(c);},[]);
+  const browse=(cat="All products")=>{setCategory(cat);setMobileMenu(false);if(productSlug){window.location.href=`/?category=${encodeURIComponent(cat)}#shop`;return;}requestAnimationFrame(() => document.getElementById("shop")?.scrollIntoView({behavior:"smooth"}));};
+
   function add(p:Product){
     checkoutId.current=null;
     setCart(items=>{const current=items.find(i=>i.productId===p.id);if((current?.quantity||0)>=Math.min(5,p.stock)){setNotice("You can add up to 5 of each item.");return items;}
@@ -101,7 +114,7 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
   return <div className="hb-store">
     <a href="#main" className="hb-skip">Skip to content</a>
     <div className="hb-announcement"><span>Good things, delivered. Free shipping on orders ₱3,000+</span><span className="hb-demo-pill">A working portfolio demo</span></div>
-    <header className="hb-header"><a href="/" className="hb-brand" aria-label="Harbor Electronics home"><Waves strokeWidth={2.5}/><span>harbor<span className="hb-brand-dot">.</span></span></a>
+    <header className="hb-header"><Link prefetch={false} href="/" className="hb-brand" aria-label="Harbor Electronics home"><Waves strokeWidth={2.5}/><span>harbor<span className="hb-brand-dot">.</span></span></Link>
       <nav className={mobileMenu?"hb-nav hb-nav-open":"hb-nav"} id="store-navigation" aria-label="Store navigation">
         <button onClick={()=>browse()}>Shop all</button><button onClick={()=>browse("Audio")}>Audio</button><button onClick={()=>browse("Workspace")}>Workspace</button><button onClick={()=>browse("Accessories")}>Accessories</button>
       </nav>
@@ -123,7 +136,7 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/harbor/headphones.jpg" alt="Black over-ear headphones on a warm yellow background" className="hb-hero-image" fetchPriority="high"/>
           <div className="hb-hero-tag"><Headphones size={17}/><span>A LITTLE LESS NOISE.<br/>A LOT MORE YOU.</span></div>
-          <a href="/products/wireless-headphones" className="hb-hero-product"><span><small>YOUR NEW QUIET PLACE</small><strong>Wireless Headphones</strong><span>{money(2490)}</span></span><span className="hb-round-arrow"><ArrowRight/></span></a>
+          <Link prefetch={false} href="/products/wireless-headphones" className="hb-hero-product"><span><small>YOUR NEW QUIET PLACE</small><strong>Wireless Headphones</strong><span>{money(2490)}</span></span><span className="hb-round-arrow"><ArrowRight/></span></Link>
         </div>
       </section>
       <div className="hb-benefits"><div><Truck/><span><strong>A little closer, a little sooner</strong><small>3–5 business day standard delivery</small></span></div><div><ShieldCheck/><span><strong>Made for peace of mind</strong><small>365-day limited warranty</small></span></div><div><MessageCircle/><span><strong>Good questions welcome</strong><small>Helpful answers, right here</small></span></div></div>
@@ -135,12 +148,12 @@ export function Storefront({ productSlug }: { productSlug?: string }) {
       </section>
       <section className="hb-editorial"><div className="hb-editorial-photo">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/harbor/hero.jpg" loading="lazy" alt="A calm, sunlit workspace with a laptop and plants"/><span>MAKE SPACE FOR A BETTER EVERYDAY.</span></div><div className="hb-editorial-copy"><span className="hb-eyebrow">A LITTLE MORE INTENTION.</span><h2>Your space.<br/>Your kind of flow.</h2><p>A comfortable corner. A clearer screen. The perfect playlist. Build a setup that feels a little more like you.</p><button className="hb-button hb-button-dark" onClick={()=>browse("Workspace")}>Make yourself at home <ArrowRight size={17}/></button></div></section>
     </>}
-    {productSlug && (product ? <section className="hb-detail"><a className="hb-back" href="/#shop"><ArrowLeft size={15}/> Back to the collection</a><div className="hb-detail-grid"><div className={`hb-detail-image hb-image-${product.id}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/harbor/${product.image}`} alt={product.name}/><span className="hb-product-label">{product.label}</span></div><div className="hb-detail-info"><span className="hb-eyebrow">{product.category.toUpperCase()} / THE HARBOR COLLECTION</span><h1>{product.name.replace("Harbor ","")}</h1><p className="hb-detail-tagline">{product.shortName}</p><strong className="hb-detail-price">{money(product.price)}</strong><p className="hb-detail-description">{product.description}</p><ul>{product.features.map(f=><li key={f}><Check size={16}/>{f}</li>)}</ul><div className="hb-detail-color"><span style={{background:product.color==="Cloud"||product.color==="Pearl"?"#e4e4da":"#333a35"}}/> {product.color}<small>{product.stock?"In stock · ready for your demo bag":"Currently out of stock"}</small></div><button className="hb-button hb-button-dark hb-full" disabled={!product.stock} onClick={()=>add(product)}>{product.stock?"Add to bag":"Sold out"}<ShoppingBag size={18}/></button><button className="hb-button hb-full hb-button-outline" onClick={()=>{setChatOpen(true);setDraft(`Tell me about the ${product.name}.`);}}><Sparkles size={17}/>A question about this? Ask Harbor</button><div className="hb-detail-delivery"><Truck size={17}/><span>₱150 shipping · Free on orders ₱3,000+</span></div><details open><summary>Good to know <Plus size={15}/></summary><dl>{Object.entries(product.specs).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details><details><summary>Shipping, returns & warranty <Plus size={15}/></summary><p>Standard delivery takes 3–5 business days. Request a return within 30 calendar days after delivery. Limited warranty: 365 days. All requests are reviewed by staff. This demo does not ship products.</p></details></div></div><div className="hb-section-heading hb-related"><h2>Good things go together.</h2><a href="/#shop">Explore the collection <ArrowRight size={16}/></a></div><div className="hb-product-grid">{products.filter(p=>p.id!==product.id).slice(0,4).map(card)}</div></section>:<section className="hb-empty"><h1>That product isn’t in our collection.</h1><a className="hb-button" href="/">Explore the store</a></section>)}
+    {productSlug && (product ? <section className="hb-detail"><Link prefetch={false} className="hb-back" href="/#shop"><ArrowLeft size={15}/> Back to the collection</Link><div className="hb-detail-grid"><div className={`hb-detail-image hb-image-${product.id}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/harbor/${product.image}`} alt={product.name}/><span className="hb-product-label">{product.label}</span></div><div className="hb-detail-info"><span className="hb-eyebrow">{product.category.toUpperCase()} / THE HARBOR COLLECTION</span><h1>{product.name.replace("Harbor ","")}</h1><p className="hb-detail-tagline">{product.shortName}</p><strong className="hb-detail-price">{money(product.price)}</strong><p className="hb-detail-description">{product.description}</p><ul>{product.features.map(f=><li key={f}><Check size={16}/>{f}</li>)}</ul><div className="hb-detail-color"><span style={{background:product.color==="Cloud"||product.color==="Pearl"?"#e4e4da":"#333a35"}}/> {product.color}<small>{product.stock?"In stock · ready for your demo bag":"Currently out of stock"}</small></div><button className="hb-button hb-button-dark hb-full" disabled={!product.stock} onClick={()=>add(product)}>{product.stock?"Add to bag":"Sold out"}<ShoppingBag size={18}/></button><button className="hb-button hb-full hb-button-outline" onClick={()=>{setChatOpen(true);setDraft(`Tell me about the ${product.name}.`);}}><Sparkles size={17}/>A question about this? Ask Harbor</button><div className="hb-detail-delivery"><Truck size={17}/><span>₱150 shipping · Free on orders ₱3,000+</span></div><details open><summary>Good to know <Plus size={15}/></summary><dl>{Object.entries(product.specs).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></details><details><summary>Shipping, returns & warranty <Plus size={15}/></summary><p>Standard delivery takes 3–5 business days. Request a return within 30 calendar days after delivery. Limited warranty: 365 days. All requests are reviewed by staff. This demo does not ship products.</p></details></div></div><div className="hb-section-heading hb-related"><h2>Good things go together.</h2><Link prefetch={false} href="/#shop">Explore the collection <ArrowRight size={16}/></Link></div><div className="hb-product-grid">{products.filter(p=>p.id!==product.id).slice(0,4).map(card)}</div></section>:<section className="hb-empty"><h1>That product isn’t in our collection.</h1><Link prefetch={false} className="hb-button" href="/">Explore the store</Link></section>)}
     <section className="hb-help-banner" id="help"><span className="hb-help-emblem"><Sparkles size={30}/></span><div><span className="hb-eyebrow">MEET YOUR SHOPPING SIDEKICK.</span><h2>A good answer changes everything.</h2><p>Compare the details. Find your fit. Get to know the fine print.<br/>Harbor’s assistant is here to help you feel sure.</p></div><button className="hb-button hb-button-dark" onClick={()=>{setChatOpen(true);setPanel(null);}}>Let’s find your answer <MessageCircle size={18}/></button></section>
     </main>
-    <footer className="hb-footer"><div className="hb-footer-top"><div><a href="/" className="hb-brand"><Waves/><span>harbor.</span></a><p>Good tech. Better everyday.</p></div><div><strong>THE COLLECTION</strong><button onClick={()=>browse("Audio")}>Audio</button><button onClick={()=>browse("Workspace")}>Workspace</button><button onClick={()=>browse("Accessories")}>Accessories</button></div><div><strong>HERE TO HELP</strong><button onClick={()=>setPanel("policies")}>Shipping & returns</button><button onClick={()=>setPanel("orders")}>My demo orders</button><button onClick={()=>setChatOpen(true)}>Talk to Harbor</button></div><div className="hb-footer-note"><span>BUILT WITH A LITTLE INTELLIGENCE.</span><p>A fictional store. A working shopping experience.<br/>Explore the assistant, try a demo order, and see how the team handles a handoff.</p><a href="/inbox">Open the staff inbox <ArrowRight size={14}/></a></div></div><div className="hb-footer-bottom"><span>© {new Date().getFullYear()} Harbor Electronics · A portfolio project by Daniel Marco Rafanan</span><span>Illustrative photography. Fictional products. No real payments.</span><a href="/portfolio">Behind the project <ArrowRight size={12}/></a></div></footer>
-    {notice&&<div className="hb-toast" role="status"><CheckCircle2 size={18}/>{notice}<button onClick={()=>{setPanel("cart");setPlaced(null);}}>View bag <ArrowRight size={14}/></button></div>}
-    {!chatOpen&&<button className="hb-chat-launcher" onClick={()=>{setChatOpen(true);setError("");}}><span className="hb-chat-icon"><MessageCircle size={22}/></span><span>Good questions?<strong>Ask Harbor.</strong></span><Plus size={17}/></button>}
+    <footer className="hb-footer"><div className="hb-footer-top"><div><Link prefetch={false} href="/" className="hb-brand"><Waves/><span>harbor.</span></Link><p>Good tech. Better everyday.</p></div><div><strong>THE COLLECTION</strong><button onClick={()=>browse("Audio")}>Audio</button><button onClick={()=>browse("Workspace")}>Workspace</button><button onClick={()=>browse("Accessories")}>Accessories</button></div><div><strong>HERE TO HELP</strong><button onClick={()=>setPanel("policies")}>Shipping & returns</button><button onClick={()=>setPanel("orders")}>My demo orders</button><button onClick={()=>setChatOpen(true)}>Talk to Harbor</button></div><div className="hb-footer-note"><span>BUILT WITH A LITTLE INTELLIGENCE.</span><p>A fictional store. A working shopping experience.<br/>Explore the assistant, try a demo order, and see how the team handles a handoff.</p><a href="/inbox">Open the staff inbox <ArrowRight size={14}/></a></div></div><div className="hb-footer-bottom"><span>© {new Date().getFullYear()} Harbor Electronics · A portfolio project by Daniel Marco Rafanan</span><span>Illustrative photography. Fictional products. No real payments.</span><a href="/portfolio">Behind the project <ArrowRight size={12}/></a></div></footer>
+    {notice&&!chatOpen&&!panel&&<div className="hb-toast" role="status"><CheckCircle2 size={18}/>{notice}<button onClick={()=>{setPanel("cart");setPlaced(null);}}>View bag <ArrowRight size={14}/></button></div>}
+    {!chatOpen&&<button className="hb-chat-launcher" aria-label="Ask Harbor" onClick={()=>{setChatOpen(true);setError("");}}><span className="hb-chat-icon"><MessageCircle size={22}/></span><span>Good questions?<strong>Ask Harbor.</strong></span><Plus size={17}/></button>}
     {chatOpen&&<section className="hb-chat" aria-label="Harbor shopping assistant"><header><span className="hb-chat-avatar"><Waves size={23}/></span><div><strong>Ask Harbor<span/></strong><small>{chat?.session.mode==="human"?"You’re talking with the team":chat?.session.mode==="waiting"?"Waiting for the team":chat?.assistant||"Your shopping sidekick"}</small></div><button className="hb-icon" aria-label="Close chat" onClick={()=>{setChatOpen(false);setError("");}}><X size={20}/></button></header>
       <div className="hb-chat-messages" ref={scroll} role="log" aria-live="polite"><div className="hb-chat-intro"><span><Sparkles size={20}/></span><h3>A little help finding your thing?</h3><p>Ask about products, delivery, or returns. I’ll show you where the answer comes from.</p></div>
         {!chat?.messages.length&&<div className="hb-chat-suggestions">{["Which headphones have noise cancellation?","What’s your return policy?","What’s good for a desk setup?"].map(q=><button key={q} disabled={busy} onClick={()=>void send(q)}>{q}<ArrowRight size={13}/></button>)}</div>}

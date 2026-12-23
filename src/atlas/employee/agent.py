@@ -17,6 +17,16 @@ from atlas.storage.conversations import Conversations
 logger = logging.getLogger("atlas.employee")
 
 
+def requires_leave_form(query: str) -> bool:
+    text = query.casefold().strip()
+    if re.search(r"^(how|when|where|why|what|who|can i|do i)\b", text):
+        return False
+    return bool(re.search(
+        r"\b(?:submit|confirm|book|approve|apply for|file|prepare)\s+"
+        r"(?:(?:a|an|my|this|the|annual|sick|paid|unpaid|pending)\s+)*leave\b", text,
+    ))
+
+
 def run_agent(request, principal, settings, store, choose=None):
     scope = Conversations.scope(principal.groups)
     turn_id, chat, cached, history = store.begin(principal.user_id, scope, request)
@@ -39,6 +49,16 @@ def run_agent(request, principal, settings, store, choose=None):
                     if choose
                     else decide(settings, request, steps, history, remaining)
                 )
+                # A chat message cannot authorize a leave submission. Keep the
+                # form prompt available even if the planner would simply finish.
+                if (not request.leave and not steps and requires_leave_form(request.query)
+                        and choice.tool in {"finish", "ask_user", "submit_leave_request"}):
+                    question = (
+                        "Please complete the leave form with the dates, leave type and reason. "
+                        "Review the draft and use the confirmation button to submit it."
+                    )
+                    stop = "clarification_required"
+                    break
                 if choice.tool == "finish":
                     stop = "completed"
                     break
@@ -58,11 +78,11 @@ def run_agent(request, principal, settings, store, choose=None):
                 status = "ok"
                 try:
                     if choice.tool == "search_employee_documents":
-                        query = (
-                            "leave policy annual sick leave"
-                            if request.leave
-                            else choice.query or request.query
-                        )
+                        query = choice.query or request.query
+                        if request.leave:
+                            kind = request.leave.leave_type
+                            query = (f"What are the rules for {kind} leave requests?"
+                                     if request.mode == "agent" else f"leave policy {kind} leave")
                         # Reuse grounded synthesis and exact citation validation.
                         budget = settings.employee_agent_timeout_seconds - (monotonic() - start)
                         if budget <= 0:

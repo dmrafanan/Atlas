@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { employeeApi, type AgentInput, type AgentResult, type LeaveForm } from "./employee-client";
 import "./employee-agent.css";
 
@@ -7,11 +7,19 @@ type Turn = { query: string; result: AgentResult };
 export function EmployeeAgent({ base, demo=false }: { base: string; demo?:boolean }) {
   const [turns, setTurns] = useState<Turn[]>([]), [query, setQuery] = useState("");
   const [chat, setChat] = useState(""), [mode, setMode] = useState<"agent" | "workflow">("agent");
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(demo), [error, setError] = useState("");
   const [canRetry, setCanRetry] = useState(false);
   const [includeLeave, setIncludeLeave] = useState(false);
   const [leave, setLeave] = useState<LeaveForm>({ start_date: "", end_date: "", leave_type: "annual", reason: "" });
   const pending = useRef<AgentInput | null>(null);
+  useEffect(()=>{
+    if(!demo)return;
+    let active=true;
+    void employeeApi<{id:string;turns:Turn[]}>(base,"/chats").then(saved=>{
+      if(active){setChat(saved.id);setTurns(saved.turns);}
+    }).catch(()=>{if(active)setError("Could not load saved demo conversation.");}).finally(()=>{if(active)setBusy(false);});
+    return ()=>{active=false;};
+  },[base,demo]);
   async function send(retry = false) {
     if (busy) return;
     const body: AgentInput = retry && pending.current ? pending.current : {

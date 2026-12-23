@@ -14,7 +14,7 @@ eight-hour staff session. Workspace state expires after seven days. A device or
 different browser starts its own sample data; switching roles in one browser keeps
 that browser's changes. **Exit demo** restores access to ordinary staff sign-in.
 
-The sample contains nine named customer conversations, including four resolved
+The sample contains ten named customer conversations, including five resolved
 cases, three pending tickets, a return awaiting customer confirmation, delivered
 orders, internal notes, cited policy passages, resolution ratings and event-based
 reports. Seeded timing values are fictional examples, not model measurements.
@@ -38,8 +38,16 @@ Try these complete workflows:
    ask another policy question and open its cited sample PDF. Demo documents are
    read-only and answers use the bundled deterministic extractive search.
 
-**Reset sample data** restores the original records in this browser only. Real
-payments, physical shipping, refunds, HR decisions, provider calls and emails are
+Ask Harbor starts in the automatic shopping conversation. With XAI_API_KEY configured,
+demo and live shopping chat both send the current question and up to four recent
+customer/assistant exchanges to Grok. These calls can incur usage charges.
+Demo orders and return drafts stay in the isolated workspace.
+
+**Refresh samples for today** updates untouched examples and keeps saved edits and additions.
+The first API visit each Manila calendar day also refreshes the samples. Edited
+cases and reviewed leave requests retain their history. The original seven-day
+workspace expiration still applies. Real
+payments, physical shipping, refunds, HR decisions, fulfillment provider calls and emails are
 not performed. Do not enter real customer or employee information in the demo.
 
 `worker/index.ts` intercepts demo API traffic before production routes. Demo

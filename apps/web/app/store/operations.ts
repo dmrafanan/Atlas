@@ -1,7 +1,13 @@
-import { database, getSession, snapshot } from "./server";
+import { defaultGrokModel } from "./grok";
+import { database, getSession, snapshot, storeEnv } from "./server";
 import { currentStaff } from "../staff/runtime";
+import { replyEvidence } from "./replyEvidence";
 import { StaffError, tokenHash, type Member } from "../staff/access";
-import { publicPolicies } from "./catalog";
+import { eligibleOrder, prepareReturn } from "./return-agent";
+import { requeueReturn, reviewTicket } from "./return-execution";
+import { maxQualityMessages, mergeFindings, modelFindings, needsModelReview, qualityTranscript, reviewRecord, ruleFindings, type QualityReview } from "./quality";
+import { prepareCaseBrief, triageMessageLimit } from "./triage";
+import type { ChatMessage, ShopOrder, ShopSession, SupportTicket } from "./types";
 
 export const validId = (s: unknown): s is string => typeof s === "string" && /^[a-zA-Z0-9:_-]{8,160}$/.test(s);
 const json = (data: unknown, status = 200, cookie?: string) => Response.json(data, {status, headers: {"Cache-Control":"no-store", ...(cookie ? {"Set-Cookie":cookie} : {})}});
@@ -12,7 +18,7 @@ export async function staff(request: Request, admin = false): Promise<Member> {
 }
 export async function accessible(id: unknown, member: Member) {
   if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id)) throw new StaffError("Invalid conversation.");
-  const row = await database().prepare("SELECT * FROM shop_sessions WHERE id=?").bind(id).first<{id:string;assigned_to:string|null;mode:string;waiting_since:number|null}>();
+  const row = await database().prepare("SELECT * FROM shop_sessions WHERE id=?").bind(id).first<ShopSession & {waiting_since:number|null}>();
   if (!row || (member.role !== "admin" && row.assigned_to && row.assigned_to !== member.user_id)) throw new StaffError("This conversation is unavailable to your account.",403);
   return row;
 }
@@ -56,13 +62,73 @@ export async function inbox(request: Request) {
 }
 export async function staffSnapshot(id: string) {
   const db=database();
-  const [chat,notes,events]=await Promise.all([
+  const [chat,notes,events,executions]=await Promise.all([
     snapshot(id),db.prepare("SELECT n.*,m.email staff_email FROM shop_notes n LEFT JOIN staff_members m ON m.user_id=n.staff_id WHERE session_id=? ORDER BY created_at DESC LIMIT 100").bind(id).all(),
     db.prepare("SELECT e.*,m.email actor_email FROM shop_events e LEFT JOIN staff_members m ON m.user_id=e.actor_id WHERE session_id=? ORDER BY created_at DESC LIMIT 100").bind(id).all(),
+    db.prepare(`SELECT e.ticket_id,e.trace_id,e.attempts,e.last_error,e.next_attempt_at
+      FROM return_executions e JOIN shop_tickets t ON e.ticket_id=t.id WHERE t.session_id=?`).bind(id).all(),
   ]);
-  const session=await db.prepare("SELECT * FROM shop_sessions WHERE id=?").bind(id).first();
+  const session=await db.prepare("SELECT * FROM shop_sessions WHERE id=?").bind(id).first<ShopSession>();
   const messages=await db.prepare("SELECT c.*,m.email staff_email FROM shop_messages c LEFT JOIN staff_members m ON c.staff_id=m.user_id WHERE session_id=? ORDER BY created_at,id").bind(id).all();
-  return {...chat,session,messages:messages.results.map(m=>({...m,sources:JSON.parse(String(m.sources))})),notes:notes.results,events:events.results};
+  const qualityReview = session?.mode === "resolved" && session.resolved_at
+    ? await savedQualityReview(id, session.resolved_at)
+    : undefined;
+  return {...chat,session,messages:messages.results.map(m=>({...m,sources:JSON.parse(String(m.sources))})),notes:notes.results,events:events.results,executions:executions.results,qualityReview};
+}
+
+const qualityReviewId = (sessionId: string, resolvedAt: number) => `quality:${sessionId}:${resolvedAt}`;
+
+async function savedQualityReview(sessionId: string, resolvedAt: number) {
+  const row = await database().prepare("SELECT detail FROM shop_events WHERE id=? AND action='quality_review'")
+    .bind(qualityReviewId(sessionId,resolvedAt)).first<{detail:string}>();
+  return row ? JSON.parse(row.detail) as QualityReview : undefined;
+}
+
+async function reviewQuality(request: Request, sessionId: unknown) {
+  const member = await staff(request);
+  const session = await accessible(sessionId, member);
+  const resolvedAt = session.resolved_at;
+  if (session.mode !== "resolved" || !resolvedAt) throw new StaffError("Resolve this conversation before running a quality review.",409);
+  const existing = await savedQualityReview(session.id,resolvedAt);
+  if (existing) return json(existing);
+
+  const db = database();
+  const previousResolution = await db.prepare(`SELECT MAX(created_at) AS at FROM shop_events
+    WHERE session_id=? AND action='resolve' AND created_at<?`).bind(session.id,resolvedAt).first<{at:number|null}>();
+  const lowerBound = previousResolution?.at ?? -1;
+  const messages = await db.prepare(`SELECT id,role,text,created_at FROM shop_messages
+    WHERE session_id=? AND created_at>? AND created_at<=? ORDER BY created_at DESC,rowid DESC LIMIT ?`)
+    .bind(session.id,lowerBound,resolvedAt,maxQualityMessages+1).all<ChatMessage>();
+  const transcript = qualityTranscript(messages.results.reverse(),resolvedAt,lowerBound);
+  if (!transcript.length) throw new StaffError("There are no messages to review in this resolution cycle.",422);
+
+  const {XAI_API_KEY:key,XAI_MODEL:model = defaultGrokModel} = storeEnv();
+  let findings = ruleFindings(transcript);
+  const reviewKey = needsModelReview(findings) ? key : undefined;
+  if (reviewKey) {
+    await boundedRate(`quality:${member.user_id}`,12);
+    try {
+      findings = mergeFindings(findings,await modelFindings(transcript,reviewKey,model));
+    } catch {
+      throw new StaffError("The AI quality review could not be completed. Please try again.",503);
+    }
+  }
+
+  const currentMember = await staff(request);
+  const review = reviewRecord(resolvedAt,transcript,reviewKey ? "grok" : "rules",findings);
+  const saved = await db.prepare(`INSERT OR IGNORE INTO shop_events(id,session_id,actor_id,action,detail,created_at)
+    SELECT ?,id,?,'quality_review',?,? FROM shop_sessions
+    WHERE id=? AND mode='resolved' AND resolved_at=? AND revision=?
+      AND (assigned_to IS NULL OR assigned_to=? OR ?='admin')`)
+    .bind(qualityReviewId(session.id,resolvedAt),currentMember.user_id,JSON.stringify(review),review.reviewedAt,
+      session.id,resolvedAt,session.revision,currentMember.user_id,currentMember.role).run();
+  if (saved.meta.changes) return json(review);
+  const current = await accessible(session.id,currentMember);
+  if (current.mode === "resolved" && current.resolved_at === resolvedAt) {
+    const concurrent = await savedQualityReview(session.id,resolvedAt);
+    if (concurrent) return json(concurrent);
+  }
+  throw new StaffError("The conversation changed during review. Refresh and try again.",409);
 }
 
 export async function analytics(request: Request) {
@@ -78,6 +144,37 @@ export async function analytics(request: Request) {
 
 export async function operation(request: Request, data: Record<string,unknown>): Promise<Response|null> {
   const action=String(data.action), db=database();
+  if(action==="review_quality") return reviewQuality(request,data.sessionId);
+  if(action==="prepare_case_brief") {
+    const member = await staff(request);
+    const session = await accessible(data.sessionId, member);
+    if (session.mode === "resolved") throw new StaffError("This case is resolved.", 409);
+
+    const readCase = async () => {
+      const [messages, orders, tickets] = await db.batch([
+        db.prepare("SELECT id,role,text FROM shop_messages WHERE session_id=? ORDER BY created_at DESC,id DESC LIMIT ?").bind(session.id, triageMessageLimit),
+        db.prepare("SELECT id,status FROM shop_orders WHERE session_id=? ORDER BY id").bind(session.id),
+        db.prepare(`SELECT t.order_id,t.kind,t.status,e.status AS execution_status FROM shop_tickets t
+          LEFT JOIN return_executions e ON e.ticket_id=t.id WHERE t.session_id=? ORDER BY t.id`).bind(session.id),
+      ]);
+      return {
+        messages: messages.results.reverse() as Pick<ChatMessage, "id" | "role" | "text">[],
+        orders: orders.results as Pick<ShopOrder, "id" | "status">[],
+        tickets: tickets.results as Pick<SupportTicket, "order_id" | "kind" | "status" | "execution_status">[],
+      };
+    };
+    const records = await readCase();
+    const {XAI_API_KEY: key, XAI_MODEL: model = defaultGrokModel} = storeEnv();
+    if (key) await boundedRate(`triage:${member.user_id}`, 20);
+    const brief = await prepareCaseBrief(records, key ? {key, model} : undefined);
+    const current = await accessible(session.id, await staff(request));
+    if (current.revision !== session.revision || current.mode !== session.mode ||
+        JSON.stringify(await readCase()) !== JSON.stringify(records)) {
+      throw new StaffError("The case changed while preparing the brief. Try again for the latest details.", 409);
+    }
+    if (!brief) throw new StaffError("This conversation has no recent customer messages to brief.", 422);
+    return json(brief);
+  }
   if(action==="restore"){
     await boundedRate(`recovery:${await tokenHash(request.headers.get('CF-Connecting-IP')||'shared')}`,10);
     if(typeof data.code!=="string"||!/^[a-f0-9]{64}$/.test(data.code)) throw new StaffError("The recovery code is invalid or expired.",403);
@@ -109,12 +206,18 @@ export async function operation(request: Request, data: Record<string,unknown>):
       const ticket=await db.prepare("SELECT id,order_id,status FROM shop_tickets WHERE id=? AND session_id=? AND kind='return' AND status IN ('draft','pending')").bind(String(data.ticketId),session.id).first<{id:string;order_id:string;status:string}>();
       if(!ticket)throw new StaffError("Return draft not found.",404);
       if(ticket.status==='draft')await eligibleOrder(session.id,ticket.order_id);
-      await db.prepare("UPDATE shop_tickets SET status='pending',updated_at=? WHERE id=? AND status='draft'").bind(Date.now(),String(data.ticketId)).run();
+      await db.batch([
+        db.prepare("UPDATE shop_tickets SET status='pending',updated_at=? WHERE id=? AND session_id=? AND status='draft'")
+          .bind(Date.now(),ticket.id,session.id),
+        db.prepare(`INSERT INTO shop_events(id,session_id,action,detail,created_at)
+          SELECT ?,?,'return_confirmed',json_object('traceId',?),? WHERE changes()>0`)
+          .bind(crypto.randomUUID(),session.id,ticket.id,Date.now()),
+      ]);
       await handoff(session.id,"Customer confirmed a return request.",ticket.order_id);
     }
     return json(await snapshot(session.id),200,session.cookie);
   }
-  if(!["takeover","resume","resolve","reply","assign","metadata","note","prepare_return","review_ticket","deliver"].includes(action))return null;
+  if(!["takeover","resume","resolve","reply","assign","metadata","note","prepare_return","review_ticket","retry_return","deliver"].includes(action))return null;
   const member=await staff(request), session=await accessible(data.sessionId,member),now=Date.now();
   if(action==='reply'&&(typeof data.text!=='string'||!data.text.trim()||data.text.length>2000||!validId(data.requestId)))throw new StaffError("Write a reply of up to 2,000 characters.");
   if(action==='note'&&(typeof data.text!=='string'||!data.text.trim()||data.text.length>2000||!validId(data.requestId)))throw new StaffError("Write a note up to 2,000 characters.");
@@ -130,15 +233,16 @@ export async function operation(request: Request, data: Record<string,unknown>):
     if(!claim.meta.changes)throw new StaffError("Another agent has claimed this conversation.",409);
     if(action==='reply'){
       if(typeof data.text!=='string'||!data.text.trim()||data.text.length>2000||!validId(data.requestId))throw new StaffError("Write a reply of up to 2,000 characters.");
-      const id=`${session.id}:staff:${data.requestId}`, existing=await db.prepare("SELECT text,staff_id FROM shop_messages WHERE id=?").bind(id).first<{text:string;staff_id:string}>();
-      if(existing){if(existing.text!==data.text.trim()||existing.staff_id!==member.user_id)throw new StaffError("This reply reference was already used.",409);return json(await staffSnapshot(session.id));}
+      const sources=JSON.stringify(replyEvidence(data.policyId));
+      const id=`${session.id}:staff:${data.requestId}`, existing=await db.prepare("SELECT text,staff_id,sources FROM shop_messages WHERE id=?").bind(id).first<{text:string;staff_id:string;sources:string}>();
+      if(existing){if(existing.text!==data.text.trim()||existing.staff_id!==member.user_id||existing.sources!==sources)throw new StaffError("This reply reference was already used.",409);return json(await staffSnapshot(session.id));}
       const saved=await db.batch([
         db.prepare("UPDATE shop_sessions SET mode='human',revision=revision+1,resolved_at=NULL,updated_at=? WHERE id=?").bind(now,session.id),
         db.prepare("INSERT INTO shop_events(id,session_id,actor_id,action,detail,created_at) SELECT ?,id,?,'first_reply',json_object('response_ms',?-waiting_since),? FROM shop_sessions WHERE id=? AND waiting_since IS NOT NULL AND NOT EXISTS(SELECT 1 FROM shop_messages WHERE session_id=? AND role='staff' AND created_at>=waiting_since)").bind(crypto.randomUUID(),member.user_id,now,now,session.id,session.id),
-        db.prepare("INSERT OR IGNORE INTO shop_messages(id,session_id,role,text,staff_id,created_at) VALUES(?,?,'staff',?,?,?)").bind(id,session.id,data.text.trim(),member.user_id,now),
+        db.prepare("INSERT OR IGNORE INTO shop_messages(id,session_id,role,text,staff_id,sources,created_at) VALUES(?,?,'staff',?,?,?,?)").bind(id,session.id,data.text.trim(),member.user_id,sources,now),
         db.prepare("INSERT INTO shop_events(id,session_id,actor_id,action,created_at) SELECT ?,?,?, 'reply',? WHERE changes()>0").bind(crypto.randomUUID(),session.id,member.user_id,now),
       ]);
-      if(!saved[2].meta.changes){const actual=await db.prepare("SELECT text,staff_id FROM shop_messages WHERE id=?").bind(id).first<{text:string;staff_id:string}>();if(actual?.text!==data.text.trim()||actual.staff_id!==member.user_id)throw new StaffError("This reply reference was already used.",409);}
+      if(!saved[2].meta.changes){const actual=await db.prepare("SELECT text,staff_id,sources FROM shop_messages WHERE id=?").bind(id).first<{text:string;staff_id:string;sources:string}>();if(actual?.text!==data.text.trim()||actual.staff_id!==member.user_id||actual.sources!==sources)throw new StaffError("This reply reference was already used.",409);}
     }else if(['takeover','resume','resolve'].includes(action)){
       const mode=action==='takeover'?'human':action==='resume'?'auto':'resolved';
       if(action==='resolve'&&session.mode==='resolved')return json(await staffSnapshot(session.id));
@@ -164,24 +268,10 @@ export async function operation(request: Request, data: Record<string,unknown>):
       await recordEvent(session.id,member.user_id,'demo_delivery',{orderId:data.orderId});
     }else if(action==='review_ticket'){
       if(!['approved','rejected','resolved'].includes(String(data.status)))throw new StaffError("Choose a valid review decision.");
-      const result=await db.prepare("UPDATE shop_tickets SET status=?,reviewed_by=?,updated_at=? WHERE id=? AND session_id=? AND status='pending' AND ((kind='return' AND ? IN ('approved','rejected')) OR (kind='handoff' AND ?='resolved'))").bind(data.status,member.user_id,now,String(data.ticketId),session.id,data.status,data.status).run();
-      if(!result.meta.changes)throw new StaffError("This ticket is unavailable or has already been reviewed.",409);
-      await recordEvent(session.id,member.user_id,'review_ticket',{ticketId:data.ticketId,status:data.status});
+      await reviewTicket(session.id, String(data.ticketId), String(data.status), member.user_id);
+    }else if(action==='retry_return'){
+      await requeueReturn(session.id, String(data.ticketId), member.user_id);
     }
   }
   return json(await staffSnapshot(session.id));
-}
-async function prepareReturn(sessionId:string, orderId:unknown, reason:unknown, actor:string|null){
-  if(typeof reason!=='string'||reason.trim().length<5||reason.length>1500)throw new StaffError("Describe the issue in 5–1,500 characters.");
-  const db=database(),order=await eligibleOrder(sessionId,orderId);
-  const policy=publicPolicies.find(p=>p.id==='returns')!, now=Date.now();
-  const inserted=await db.prepare("INSERT OR IGNORE INTO shop_tickets(id,session_id,order_id,kind,status,reason,sources,created_by,created_at,updated_at) VALUES(?,?,?,'return','draft',?,?,?,?,?)").bind(crypto.randomUUID(),sessionId,order.id,reason.trim(),JSON.stringify([{id:policy.id,title:policy.title,quote:policy.text}]),actor,now,now).run();
-  if(inserted.meta.changes)await recordEvent(sessionId,actor,'return_draft',{orderId:order.id});
-}
-async function eligibleOrder(sessionId:string,orderId:unknown){
-  const order=await database().prepare("SELECT id,delivered_at FROM shop_orders WHERE id=? AND session_id=?").bind(String(orderId),sessionId).first<{id:string;delivered_at:number|null}>();
-  if(!order)throw new StaffError("Order not found in this conversation.",404);
-  const day=(value:number)=>Math.floor((value+8*3600000)/86400000);
-  if(!order.delivered_at||day(Date.now())-day(order.delivered_at)>30||order.delivered_at>Date.now())throw new StaffError("A return needs a delivered order within 30 calendar days (Philippine time). Ask the team about delivery or warranty review.",422);
-  return order;
 }

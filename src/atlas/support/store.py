@@ -99,6 +99,25 @@ class SupportStore:
                 ).fetchone()
                 if linked:
                     return dict(linked)
+                # A safety handoff can precede identification of the order.
+                # Bind only an open, unassigned ticket exclusive to this case.
+                if kind == "handoff" and order_id:
+                    unassigned = db.execute(
+                        "SELECT t.id FROM tickets t JOIN case_tickets c ON t.id=c.ticket_id "
+                        "WHERE c.case_id=? AND c.kind='handoff' AND c.order_id='' "
+                        "AND t.customer_id=? AND t.status='open' AND t.order_id IS NULL "
+                        "AND NOT EXISTS (SELECT 1 FROM case_tickets other "
+                        "WHERE other.ticket_id=t.id AND other.case_id!=c.case_id)",
+                        (case_id, customer_id),
+                    ).fetchone()
+                    if unassigned:
+                        ticket_id = unassigned["id"]
+                        db.execute("UPDATE tickets SET order_id=? WHERE id=?",
+                                   (order_id, ticket_id))
+                        db.execute("UPDATE case_tickets SET order_id=? WHERE ticket_id=?",
+                                   (order_id, ticket_id))
+                        return dict(db.execute("SELECT * FROM tickets WHERE id=?",
+                                               (ticket_id,)).fetchone())
             if kind == "return":
                 existing = db.execute(
                     "SELECT * FROM tickets WHERE order_id=? AND kind='return'", (order_id,)

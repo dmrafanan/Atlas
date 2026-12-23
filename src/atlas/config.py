@@ -45,14 +45,10 @@ class Settings(BaseSettings):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_dimensions: int = 384
     generation_provider: str = "extractive"
-    generation_model: str = "gpt-5.6-sol"
-    openai_api_key: SecretStr = Field(
+    generation_model: str = "grok-4.3"
+    xai_api_key: SecretStr = Field(
         default=SecretStr(""),
-        validation_alias=AliasChoices("OPENAI_API_KEY", "ATLAS_OPENAI_API_KEY"),
-    )
-    gemini_api_key: SecretStr = Field(
-        default=SecretStr(""),
-        validation_alias=AliasChoices("GEMINI_API_KEY", "ATLAS_GEMINI_API_KEY"),
+        validation_alias=AliasChoices("XAI_API_KEY", "ATLAS_XAI_API_KEY"),
     )
     generation_timeout_seconds: float = Field(default=45.0, gt=0, le=60)
     generation_max_output_tokens: int = Field(default=4096, ge=256, le=16000)

@@ -4,6 +4,10 @@
 
 Daniel Marco Rafanan · AI engineering / full-stack development · October 2026
 
+The current application uses Grok through the xAI Responses API. The October
+architecture and measured results below describe the earlier Gemini release.
+Running the current benchmark produces a separate Grok report.
+
 ## The problem
 
 A support assistant needs more than a plausible answer. It must find the current
@@ -131,7 +135,7 @@ These are small, synthetic development measurements. They do not establish broad
 customer-support resolution accuracy, production throughput, or a RAG-only versus
 agent comparison. No independent human semantic grading has been completed.
 
-## Reproduce and inspect
+## Run the current benchmark
 
 ```bash
 python -m pip install -e '.[dev,rag]'
@@ -139,9 +143,9 @@ make corpus
 make ingest
 HF_HUB_OFFLINE=1 python -m atlas.support.benchmark \
   --output portfolio/evidence/workflow-benchmark.json
-# Requires a configured Gemini provider/key; sends synthetic data to Gemini.
+# Requires XAI_API_KEY and ATLAS_GENERATION_PROVIDER=grok. Sends synthetic data to xAI.
 HF_HUB_OFFLINE=1 python -m atlas.support.benchmark --modes agent --live \
-  --output portfolio/evidence/gemini-benchmark.json
+  --output portfolio/evidence/grok-benchmark.json
 python -m pytest
 ```
 

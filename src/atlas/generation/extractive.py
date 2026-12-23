@@ -177,17 +177,12 @@ def build_answer_generator(
             minimum_lexical_score=minimum_lexical_score,
             minimum_keyword_score=minimum_keyword_score,
         )
-    if provider_name == "openai":
+    if provider_name == "grok":
         from atlas.config import get_settings
-        from atlas.generation.openai import OpenAIAnswerGenerator
+        from atlas.generation.grok import GrokAnswerGenerator
 
-        return OpenAIAnswerGenerator(settings or get_settings())
-    if provider_name == "gemini":
-        from atlas.config import get_settings
-        from atlas.generation.gemini import GeminiAnswerGenerator
-
-        return GeminiAnswerGenerator(settings or get_settings())
+        return GrokAnswerGenerator(settings or get_settings())
     raise ValueError(
         f"Unsupported generation provider '{provider_name}'. "
-        "Choose extractive, openai, or gemini."
+        "Choose extractive or grok."
     )

@@ -8,9 +8,33 @@ from atlas.support.agent import run_tools
 ORDER = re.compile(r"\bORD-\d{4}\b", re.I)
 UNSAFE = re.compile(r"\b(hot|swollen|leaking|unsafe)\b", re.I)
 DESCRIPTION = re.compile(
-    r"broken|defect|doesn.t work|not working|sound|damag|fault|wrong|changed my mind|"
-    r"no longer|unwanted|hot|swollen|leaking|unsafe", re.I,
+    r"broken|defect|doesn.t work|not working|no sound|sound (?:cuts|is)|damag|fault|wrong|"
+    r"changed my mind|no longer (?:need|works?)|unwanted|hot|swollen|leaking|unsafe|"
+    r"too (?:big|small)|doesn.t fit", re.I,
 )
+
+
+ACKNOWLEDGEMENT = re.compile(
+    r"(?:yes|ok(?:ay)?|sure|thanks?|please|do (?:it|that)|go ahead|proceed|"
+    r"confirm|continue|i (?:do not|don.t) know|no reason)(?: please)?[.! ]*", re.I,
+)
+
+
+def return_reason(text: str, pending: list, next_intent) -> str:
+    """A request to return a product is not itself a reason."""
+    detail = ORDER.sub("", text).strip()
+    causal = re.search(r"\bbecause\s+(.+)", detail, re.I)
+    if causal:
+        detail = causal.group(1).strip()
+    response = re.sub(r"^please\s+", "", detail, flags=re.I)
+    if not detail or ACKNOWLEDGEMENT.fullmatch(response):
+        return ""
+    if DESCRIPTION.search(detail) or causal:
+        return detail[:1000]
+    if ("issue_description" in pending and next_intent is None
+            and len(detail) >= 5 and not detail.endswith("?") and not ORDER.search(text)):
+        return detail[:1000]
+    return ""
 
 
 def intent_for(text: str):
@@ -54,12 +78,16 @@ def update_state(previous: dict, request, store):
         state["issue"] = (previous.get("issue", "") + "\n" + text).strip()[-4000:]
     if not state.get("issue"):
         state["issue"] = text
-    detail = DESCRIPTION.search(text) or (
-        "issue_description" in pending and not reference_only
-        and not references and len(text) >= 5 and next_intent is None
-    )
-    if detail:
-        state["issue_description"] = ORDER.sub("", text).strip()[:1000]
+    if candidate and previous.get("order_id") and candidate != previous["order_id"]:
+        state.pop("issue_description", None)
+        pending = []
+    # A customer may describe a fault first and request the return in a later turn.
+    if state.get("intent") == "return" or (state.get("intent") == "support" and not next_intent):
+        reason = return_reason(text, pending, next_intent)
+        if reason:
+            state["issue_description"] = reason
+    elif next_intent == "support":
+        state.pop("issue_description", None)
     # Earlier safety reports remain available even after a short follow-up.
     state["unsafe"] = previous.get("unsafe", False) or bool(UNSAFE.search(text))
     state["missing_fields"] = []

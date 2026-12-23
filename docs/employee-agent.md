@@ -14,7 +14,7 @@ form. Client-provided identity, groups, arbitrary tool names and approval flags 
 rejected. An authenticated `employees` principal and active employee profile are
 required, including in development. There is no unsigned employee demo access.
 
-The Gemini or OpenAI structured planner chooses one step at a time. The loop caps
+The Grok structured planner chooses one step at a time. The loop caps
 steps, planner call duration, output size and the overall model-call budget; it stops
 on repeated tool calls. Provider failure never switches silently to another provider
 or an offline workflow. The offline workflow is a deterministic comparison, not an
@@ -60,8 +60,7 @@ run for each gateway request. Neither user-editable Supabase metadata nor browse
 role selectors authorize tools. See [staff auth](../apps/web/AGENT-AUTH.md).
 
 This follows the [Supabase API key guidance](https://supabase.com/docs/guides/getting-started/api-keys),
-[official OpenAI structured-output schema](https://developers.openai.com/api/docs/guides/structured-outputs)
-and [Gemini structured-output guidance](https://ai.google.dev/gemini-api/docs/structured-output).
+and the [xAI structured output guide](https://docs.x.ai/developers/model-capabilities/text/structured-outputs).
 Structured output constrains tool selection; server code enforces every permission.
 
 ## Provision and deploy
@@ -96,7 +95,7 @@ Structured output constrains tool selection; server code enforces every permissi
    `ATLAS_RETRIEVAL_MODE=postgres_hybrid`, initialize/index with the same embedding
    dimensions and model. Existing PDF lifecycle endpoints support local file mode;
    Postgres ingestion/indexing uses the CLI and document mutation APIs fail closed.
-6. Configure `ATLAS_GENERATION_PROVIDER=gemini` or `openai`, its model and server API
+6. Configure `ATLAS_GENERATION_PROVIDER=grok`, its model and server API
    key. Optional `ATLAS_EMPLOYEE_INPUT_USD_PER_MILLION` and
    `ATLAS_EMPLOYEE_OUTPUT_USD_PER_MILLION` enable estimated USD cost from reported
    usage. Cache discounts are not assumed; unknown pricing/usage returns null.

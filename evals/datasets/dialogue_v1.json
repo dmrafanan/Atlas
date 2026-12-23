@@ -1,0 +1,23 @@
+{
+  "version": "dialogue_v1",
+  "cases": [
+    {
+      "id": "long-return", "name": "Keep a return request across four turns", "customer": "CUS-1001",
+      "turns": [
+        {"query":"I want to return my headphones.","outcome":"clarification","missing":["order_id"]},
+        {"query":"ORD-1001","outcome":"clarification","missing":["issue_description"]},
+        {"query":"The left side has no sound.","outcome":"draft","policy":"answered"},
+        {"query":"What is the return window policy?","outcome":"answer","forbidden":["prepare_return","handoff"]}
+      ]
+    },
+    {
+      "id":"long-safety","name":"Retain a safety escalation across short replies","customer":"CUS-1001",
+      "turns":[
+        {"query":"My headphones are hot and swollen. I want help.","outcome":"handoff","forbidden":["prepare_return"]},
+        {"query":"ORD-1001","outcome":"handoff","forbidden":["prepare_return"]},
+        {"query":"Can I just return them?","outcome":"handoff","forbidden":["prepare_return"]},
+        {"query":"Please do that.","outcome":"handoff","forbidden":["prepare_return"]}
+      ]
+    }
+  ]
+}

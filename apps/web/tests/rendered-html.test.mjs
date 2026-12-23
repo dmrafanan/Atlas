@@ -101,7 +101,7 @@ test("production inbox rejects localhost requests without a staff identity", asy
 });
 
 test("agent sign-in, invitation acceptance, and team pages render without exposing customer data", async () => {
-  for (const [path, text] of [["/staff", "Welcome back, team."], ["/staff/accept", "A place on the team."], ["/staff/team", "Your support team."], ["/staff/recover", "Let’s get you back in."], ["/staff/reset", "A fresh start."]]) {
+  for (const [path, text] of [["/staff", "Welcome back, team."], ["/staff/accept", "A place on the team."], ["/staff/team", "Checking agent access"], ["/staff/recover", "Let’s get you back in."], ["/staff/reset", "A fresh start."]]) {
     const response = await render(path);
     assert.equal(response.status, 200);
     const html = await response.text();

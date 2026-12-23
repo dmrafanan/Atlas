@@ -295,7 +295,7 @@ export function SupportApp() {
               {runs.map((entry, index) => <div className="as-run" key={index}>
                 <div className="as-user-message"><small>Customer request</small><p>{entry.query}</p></div>
                 <div className="as-agent-message"><div className="as-message-author"><Sparkles size={16} />
-                  Atlas <span>{entry.result.mode === "agent" ? "Gemini agent" : "Offline workflow"}</span></div>
+                  Atlas <span>{entry.result.mode === "agent" ? "Support agent" : "Offline workflow"}</span></div>
                   <CitedAnswer run={entry.result} />
                   {entry.result.policy_answer.citations.length > 0 && <small className="as-muted">
                     {entry.result.policy_answer.method === "extractive" ? "Policy excerpt" : "Cited policy answer"}
@@ -367,10 +367,10 @@ export function SupportApp() {
                 <dd>{selectedOrder.delivered_at ?? selectedOrder.estimated_delivery}</dd></dl></div>}
             <label htmlFor="run-mode">Run mode</label><select id="run-mode" value={mode}
               disabled={busy || !workspace} onChange={(event) => setMode(event.target.value as typeof mode)}>
-              <option value="agent" disabled={!workspace?.agent_available}>Gemini agent</option>
+              <option value="agent" disabled={!workspace?.agent_available}>Grok agent</option>
               <option value="workflow">Offline workflow</option></select>
             <p className="as-mode-help">{mode === "agent" ?
-              "Gemini chooses tools and writes cited policy answers. Order facts come from verified records." :
+              "Grok chooses tools and writes cited policy answers. Order facts come from verified records." :
               "A fixed sequence runs the tools without a model. Useful as a comparison baseline."}</p>
             <label htmlFor="saved-case">Saved cases</label>
             <select id="saved-case" value={supportCase?.id ?? ""}
@@ -502,7 +502,7 @@ export function SupportApp() {
           <div className="as-eval-note"><CircleHelp size={19} /><div><strong>What these results measure</strong>
             <p>The workflow checks measure the fixed offline baseline. Summary overlap measures shared words
               with human references; it does not establish factual accuracy.
-              Gemini agent performance and a RAG comparison still need a separate benchmark.</p>
+              Grok agent performance and a RAG comparison still need a separate benchmark.</p>
             <p>Evaluation uses disposable order databases. Held-out conversations are excluded from case browsing and RAG.</p></div></div>
         </>}
       </div>

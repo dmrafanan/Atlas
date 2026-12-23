@@ -43,22 +43,32 @@ The server tracks the original issue, current intent, verified order, missing
 details, prior unsafe-product reports, and related tickets. It asks for an order
 reference and return reason only when needed, then continues the same case after
 the reply. References supplied in messages are verified against the selected
-customer. The offline intent/description extraction uses deterministic rules;
-the Gemini planner also receives bounded recent messages and case state. It can
-extract an existing return reason using a verbatim customer quote, checked against
-the saved issue before use. General
-policy questions do not require an order or authorize a return action.
+customer. Both modes derive the reason from customer messages. A quoted request
+to return an item, an order number or a simple acknowledgement cannot by itself
+satisfy the reason requirement. A change of order clears the previous reason.
+Grok receives bounded recent messages and case state. The server enforces the
+lookup and policy prerequisites before drafting. General policy questions do
+not require an order or authorize a return or specialist action.
 
-The Gemini agent selects schema-validated structured tool decisions in a bounded
-loop. It uses the existing configured native Gemini endpoint, with no provider
-fallback. This is an application-managed tool dispatcher, not the native Gemini
+For a reported unsafe product the server requires a policy search and specialist
+handoff across short follow-ups. It attaches a later verified order number to
+the existing open ticket when that ticket belongs exclusively to the case.
+The policy generator receives a question about the completed action so it can
+explain the applicable rule even when the latest reply is just an order number.
+The model still has to support its answer with retrieved passages.
+
+The Grok agent selects schema-validated structured tool decisions in a bounded
+loop. It uses the existing configured native Grok endpoint. If Grok abstains
+after a safety handoff, Atlas can display the exact escalation directive from
+the retrieved product guide, labeled as a policy excerpt. This requires a
+matching directive and citation validation. Other abstentions remain visible. This is an application-managed tool dispatcher, not the native Grok
 function-calling wire format. The available tools are `lookup_order`,
 `search_knowledge`, `prepare_return`, and `handoff`. The planner can also
 `ask_customer` or finish. Clarification fields are restricted to an order reference
 and issue description; customer-facing questions use server templates.
 The server renders order and action claims from tool outputs. Search uses the
 same local hybrid retrieval implementation as the original RAG, with a separate
-support corpus and the configured embedding model. A separate bounded Gemini
+support corpus and the configured embedding model. A separate bounded Grok
 call writes a concise policy answer using only the current turn's retrieved
 passages. Each factual segment must cite a supplied chunk and an exact supporting
 quote. Numbered citations open the matching passage; all retrieved passages stay
@@ -126,7 +136,7 @@ case's human summaries. It is a lexical baseline, not a factual accuracy or
 resolution metric. Held-out raw text and reference summaries are never returned
 by the browsing or summary APIs.
 
-Gemini task completion, unsupported policy requests, broad injection resistance,
+Grok task completion, unsupported policy requests, broad injection resistance,
 summarization quality, and a RAG-versus-agent comparison still need a dedicated
 benchmark. Exact retrieved quotes and backend constraints do not prove semantic
 correctness of every tool choice. Historical responses are past examples, not
@@ -135,7 +145,7 @@ current policy or proof of a demo customer's purchase.
 ## Portfolio development benchmark
 
 Run `python -m atlas.support.benchmark` for the 14-scenario offline comparison.
-Agent mode requires `--modes agent --live` and the configured Gemini key. Both use
+Agent mode requires `--modes agent --live` and the configured Grok key. Both use
 the same dataset, policy files, embeddings, assertions, and disposable databases.
 Reports include scenario hashes, token metadata from successful responses, and
 observed-usage cost estimates. They preserve failures and incomplete runs. See

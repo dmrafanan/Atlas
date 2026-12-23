@@ -1,5 +1,6 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
+import atlasConfig from "./wrangler.atlas.json";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
 
@@ -44,6 +45,11 @@ export default defineConfig(async () => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    // Prebundle Link with React on the first pass. Discovering it later can
+    // leave the dev server serving an older JSX runtime without Link's export.
+    optimizeDeps: {
+      include: ["next/link", "react/jsx-runtime", "react-loading-skeleton", "lucide-react"],
+    },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,
@@ -53,7 +59,9 @@ export default defineConfig(async () => {
       cloudflare({
         inspectorPort: false,
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-        config: localBindingConfig,
+        config: process.env.ATLAS_CLOUDFLARE === "1"
+          ? { ...localBindingConfig, ...atlasConfig }
+          : localBindingConfig,
       }),
     ],
   };
